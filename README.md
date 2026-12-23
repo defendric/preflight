@@ -74,20 +74,36 @@ Then just ask:
 
 Your AI calls the `scan_project` tool, reads the findings, and walks you through the fixes.
 
-## What it checks (v0.1)
+## What it checks
+
+60+ checks across 20+ categories. A sample:
 
 | Area | Examples |
 |---|---|
-| **Secrets & env** | `.env` not git-ignored, API keys / private keys hardcoded in source, secrets in `NEXT_PUBLIC_` / `VITE_` / `REACT_APP_` vars (shipped to the browser) |
+| **Secrets & env** | `.env` not git-ignored, 20+ provider keys (AWS, Stripe, OpenAI, GitHub, Twilio, SendGrid…), DB connection strings with passwords, secrets in `NEXT_PUBLIC_` / `VITE_` / `REACT_APP_` vars |
+| **Sensitive files** | private keys (`.pem`, `id_rsa`), SQL dumps, backups, `.htpasswd`, exposed `.git` in web roots |
 | **Supabase** | `service_role` key reachable by the client, Row Level Security disabled, `using (true)` policies |
-| **Access control** | Data-changing API routes with no visible auth check (Next.js / Express) |
-| **Auth / JWT** | `none` algorithm, tokens decoded without verifying the signature |
-| **Injection / RCE / XSS** | `eval`, shell command execution, unsafe deserialization, SQL built by string concat, `dangerouslySetInnerHTML` |
-| **Config** | Django `DEBUG=True`, Flask `debug=True`, Next.js ignoring build errors, missing security headers, no `helmet` |
-| **Crypto** | passwords hashed with MD5/SHA-1, `Math.random()` used for tokens/secrets |
-| **CORS** | wildcard origin combined with credentials |
+| **Access control** | data-changing API routes with no visible auth check, authorization flags hardcoded to `true` |
+| **Auth / JWT / creds** | `none` algorithm, tokens decoded without verifying, default/weak passwords, missing rate limiting on login |
+| **Injection / RCE / XSS** | `eval`, shell exec, unsafe deserialization, SQL concat, SSRF, path traversal, open redirect, NoSQL (`$where`), template injection, `dangerouslySetInnerHTML`, `v-html`, `{@html}` |
+| **Config** | Django `DEBUG=True`, Flask `debug=True`, hardcoded `SECRET_KEY`, Next.js ignoring build errors, `verify=False`, missing security headers, no `helmet` |
+| **Cookies** | missing `HttpOnly` / `Secure` / `SameSite`, hardcoded session secret |
+| **Client-side** | tokens in `localStorage`, `postMessage` to `*`, `message` listener with no origin check, `target="_blank"` tabnabbing |
+| **Crypto** | MD5/SHA-1 passwords, DES/RC4/ECB, `createCipher` (no IV), low bcrypt rounds, `Math.random()` for tokens |
+| **Dependencies** | missing lockfile, `*`/`latest` versions, registry auth token committed, unpinned Python deps |
+| **Docker / CI** | container running as root, `:latest` base, secrets in `ENV`/`ARG`, DB ports published, `pull_request_target` checking out untrusted code, secrets echoed in workflows |
+| **Live app (optional)** | missing security headers, insecure cookie flags, version disclosure, permissive CORS, exposed `/.env` `/.git`, directory listing, stack-trace disclosure |
 
-**Stacks:** JavaScript/TypeScript (Next.js, Express, React) and Python (FastAPI, Django, Flask), plus `.env`, Docker and SQL/migrations. More coming.
+**Stacks:** JavaScript/TypeScript (Next.js, Express, React, Vue, Svelte) and Python (FastAPI, Django, Flask), plus `.env`, Docker, CI workflows and SQL/migrations.
+
+### Also scan your running app (optional)
+
+```bash
+# source scan + safe live checks against your running app
+defendric-scan . --url http://localhost:3000
+```
+
+The live checks are **passive and localhost/private-only** by default — a launch sanity check, not a penetration test. It refuses non-local targets unless you pass `--allow-remote-target` for a host you own.
 
 ## Use it in CI
 
@@ -107,6 +123,7 @@ npx defendric-scan . --fail-on high
 ```
 defendric-scan [path] [options]
 
+  --url, -u <url>     also run safe live checks against a running app
   --json              structured JSON output
   --markdown, --md    Markdown report (great for PR comments)
   --out, -o <file>    write to a file
@@ -123,7 +140,7 @@ Automated scanning catches the **known patterns**. It can't reason about your ap
 ## Roadmap
 
 - More rules + a dedicated rule pack (Opengrep)
-- Dependency CVE scanning (OSV) and optional DAST against a local URL
+- Dependency CVE scanning (OSV database)
 - More stacks (Go, Ruby, PHP, Java)
 - Optional local-LLM triage (Ollama) for offline fix suggestions
 - VS Code extension

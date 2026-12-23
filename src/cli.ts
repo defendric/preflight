@@ -1,12 +1,14 @@
 #!/usr/bin/env node
 import { writeFileSync } from "node:fs";
-import { scan } from "./scanner.js";
+import { runScan } from "./scanner.js";
 import { renderTerminal, renderMarkdown } from "./report.js";
 
 const VERSION = "0.1.0";
 
 interface Args {
   path: string;
+  url?: string;
+  allowRemote: boolean;
   json: boolean;
   markdown: boolean;
   out?: string;
@@ -17,7 +19,7 @@ interface Args {
 }
 
 function parse(argv: string[]): Args {
-  const a: Args = { path: ".", json: false, markdown: false, noColor: false, help: false, version: false };
+  const a: Args = { path: ".", allowRemote: false, json: false, markdown: false, noColor: false, help: false, version: false };
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i];
     switch (arg) {
@@ -26,6 +28,8 @@ function parse(argv: string[]): Args {
       case "--json": a.json = true; break;
       case "--markdown": case "--md": a.markdown = true; break;
       case "--no-color": a.noColor = true; break;
+      case "--url": case "-u": a.url = argv[++i]; break;
+      case "--allow-remote-target": a.allowRemote = true; break;
       case "--out": case "-o": a.out = argv[++i]; break;
       case "--fail-on": a.failOn = argv[++i] as Args["failOn"]; break;
       default:
@@ -45,6 +49,9 @@ ARGUMENTS
   path                 Project folder to scan (default: current directory)
 
 OPTIONS
+  --url, -u <url>      Also run safe live checks against a RUNNING app
+                       (localhost/private only, unless --allow-remote-target)
+  --allow-remote-target  Permit a non-local --url (only for hosts you own)
   --json               Output findings as JSON
   --markdown, --md     Output a Markdown report (good for PR comments)
   --out, -o <file>     Write the report to a file instead of stdout
@@ -57,6 +64,7 @@ OPTIONS
 EXAMPLES
   defendric-scan                      # scan the current project
   defendric-scan ./my-app --fail-on high
+  defendric-scan . --url http://localhost:3000   # source + live app
   defendric-scan . --md -o report.md
   npx defendric-scan
 
@@ -64,17 +72,18 @@ Connect it to your AI with the MCP server:  defendric-scan-mcp
 Docs & human pentests:  https://defendric.com
 `;
 
-function main(): void {
+async function main(): Promise<void> {
   const args = parse(process.argv.slice(2));
   if (args.help) { process.stdout.write(HELP); return; }
   if (args.version) { process.stdout.write(VERSION + "\n"); return; }
 
   let result;
   try {
-    result = scan(args.path);
+    result = await runScan({ path: args.path, url: args.url, allowRemote: args.allowRemote });
   } catch (err) {
     process.stderr.write(`defendric-scan: ${(err as Error).message}\n`);
     process.exit(2);
+    return;
   }
 
   let output: string;
@@ -99,4 +108,7 @@ function main(): void {
   }
 }
 
-main();
+main().catch((err) => {
+  process.stderr.write(`defendric-scan: ${err}\n`);
+  process.exit(2);
+});

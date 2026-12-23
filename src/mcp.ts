@@ -12,7 +12,7 @@
 import { Server } from "@modelcontextprotocol/sdk/server/index.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { CallToolRequestSchema, ListToolsRequestSchema } from "@modelcontextprotocol/sdk/types.js";
-import { scan } from "./scanner.js";
+import { runScan } from "./scanner.js";
 import { renderMarkdown } from "./report.js";
 
 const server = new Server(
@@ -36,6 +36,10 @@ server.setRequestHandler(ListToolsRequestSchema, async () => ({
             type: "string",
             description: "Absolute or relative path to the project folder to scan. Defaults to the current working directory.",
           },
+          url: {
+            type: "string",
+            description: "Optional. A RUNNING app URL (e.g. http://localhost:3000) to also run safe live checks against. Only localhost/private hosts are allowed.",
+          },
           format: {
             type: "string",
             enum: ["summary", "markdown", "json"],
@@ -51,12 +55,12 @@ server.setRequestHandler(CallToolRequestSchema, async (req) => {
   if (req.params.name !== "scan_project") {
     return { isError: true, content: [{ type: "text", text: `Unknown tool: ${req.params.name}` }] };
   }
-  const args = (req.params.arguments ?? {}) as { path?: string; format?: string };
+  const args = (req.params.arguments ?? {}) as { path?: string; url?: string; format?: string };
   const path = args.path && args.path.length > 0 ? args.path : process.cwd();
   const format = args.format ?? "summary";
 
   try {
-    const result = scan(path);
+    const result = await runScan({ path, url: args.url });
 
     if (format === "json") {
       return { content: [{ type: "text", text: JSON.stringify(result, null, 2) }] };

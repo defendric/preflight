@@ -19,6 +19,27 @@ export const weakCryptoCheck: Check = {
         }
       }
 
+      // Broken/weak ciphers and modes.
+      for (const { m, line } of matches(ctx, f, /\b(DES|RC4|RC2|BLOWFISH)\b|["'`](des|rc4|des-ede3|aes-\d+-ecb)["'`]/i)) {
+        findings.push(mk("DS-CRYPTO-003", `Weak or broken cipher (${m[0].replace(/["'`]/g, "")})`, "high", "CWE-327", f.rel, line, snippetAt(f, m.index),
+          "DES, RC4 and ECB mode are broken or leak patterns in ciphertext and must not be used.",
+          "Use AES-256-GCM (authenticated encryption) with a unique random IV per message."));
+      }
+      // Node createCipher (no IV, deprecated).
+      for (const { m, line } of matches(ctx, f, /crypto\.createCipher\s*\(/)) {
+        findings.push(mk("DS-CRYPTO-004", "`crypto.createCipher` (deprecated, no IV)", "medium", "CWE-327", f.rel, line, snippetAt(f, m.index),
+          "`createCipher` derives a key insecurely and uses no IV, producing weak, deterministic ciphertext.",
+          "Use `crypto.createCipheriv` with a random IV, or a vetted library."));
+      }
+      // bcrypt rounds too low.
+      for (const { m, line } of matches(ctx, f, /bcrypt\.(?:hash|genSalt)(?:Sync)?\s*\([^,)]*,\s*([0-9])\s*[,)]/)) {
+        if (Number(m[1]) < 10) {
+          findings.push(mk("DS-CRYPTO-005", `bcrypt cost factor too low (${m[1]})`, "low", "CWE-916", f.rel, line, snippetAt(f, m.index),
+            "A bcrypt cost factor below 10 hashes passwords too fast, making brute-force cheaper.",
+            "Use a cost factor of at least 10–12."));
+        }
+      }
+
       // Math.random() used for tokens/ids/secrets
       for (const { m, line } of matches(ctx, f, /Math\.random\s*\(\s*\)/)) {
         const near = f.text.slice(Math.max(0, m.index - 80), m.index + 20);
