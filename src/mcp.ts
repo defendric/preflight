@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Defendric Scan MCP server.
+ * Defendric Preflight MCP server.
  *
  * Exposes the scanner as tools over the Model Context Protocol so any
  * MCP-capable AI (Claude, Cursor, Windsurf, Copilot, ...) can run a
@@ -16,7 +16,7 @@ import { runScan } from "./scanner.js";
 import { renderMarkdown } from "./report.js";
 
 const server = new Server(
-  { name: "defendric-scan", version: "0.1.0" },
+  { name: "defendric-preflight", version: "0.1.0" },
   { capabilities: { tools: {} } },
 );
 
@@ -72,7 +72,7 @@ server.setRequestHandler(CallToolRequestSchema, async (req) => {
     // Compact summary the model can reason over and explain to the user.
     const s = result.summary;
     const head =
-      `Defendric Scan — launch readiness ${result.score}/100 (${result.grade}).\n` +
+      `Defendric Preflight — launch readiness ${result.score}/100 (${result.grade}).\n` +
       `${s.critical} critical, ${s.high} high, ${s.medium} medium, ${s.low} low across ${result.filesScanned} files (${result.stacks.join(", ") || "unknown stack"}).\n`;
     const items = result.findings
       .filter((f) => f.severity !== "info")
@@ -94,10 +94,10 @@ server.setRequestHandler(CallToolRequestSchema, async (req) => {
 async function main(): Promise<void> {
   const transport = new StdioServerTransport();
   await server.connect(transport);
-  process.stderr.write("defendric-scan MCP server running on stdio\n");
+  process.stderr.write("defendric-preflight MCP server running on stdio\n");
 }
 
 main().catch((err) => {
-  process.stderr.write(`defendric-scan-mcp fatal: ${err}\n`);
+  process.stderr.write(`preflight-mcp fatal: ${err}\n`);
   process.exit(1);
 });

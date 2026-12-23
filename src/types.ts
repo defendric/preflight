@@ -1,5 +1,5 @@
 /**
- * Core types for defendric-scan.
+ * Core types for preflight.
  * A Finding is one security issue found in the project.
  */
 

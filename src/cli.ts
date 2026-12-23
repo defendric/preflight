@@ -40,10 +40,10 @@ function parse(argv: string[]): Args {
 }
 
 const HELP = `
-defendric-scan ${VERSION} — catch security bugs before you ship.
+preflight ${VERSION} — catch security bugs before you ship.
 
 USAGE
-  defendric-scan [path] [options]
+  preflight [path] [options]
 
 ARGUMENTS
   path                 Project folder to scan (default: current directory)
@@ -62,13 +62,13 @@ OPTIONS
   --help, -h           Show this help
 
 EXAMPLES
-  defendric-scan                      # scan the current project
-  defendric-scan ./my-app --fail-on high
-  defendric-scan . --url http://localhost:3000   # source + live app
-  defendric-scan . --md -o report.md
-  npx defendric-scan
+  preflight                      # scan the current project
+  preflight ./my-app --fail-on high
+  preflight . --url http://localhost:3000   # source + live app
+  preflight . --md -o report.md
+  npx @defendric/preflight
 
-Connect it to your AI with the MCP server:  defendric-scan-mcp
+Connect it to your AI with the MCP server:  preflight-mcp
 Docs & human pentests:  https://defendric.com
 `;
 
@@ -81,7 +81,7 @@ async function main(): Promise<void> {
   try {
     result = await runScan({ path: args.path, url: args.url, allowRemote: args.allowRemote });
   } catch (err) {
-    process.stderr.write(`defendric-scan: ${(err as Error).message}\n`);
+    process.stderr.write(`preflight: ${(err as Error).message}\n`);
     process.exit(2);
     return;
   }
@@ -109,6 +109,6 @@ async function main(): Promise<void> {
 }
 
 main().catch((err) => {
-  process.stderr.write(`defendric-scan: ${err}\n`);
+  process.stderr.write(`preflight: ${err}\n`);
   process.exit(2);
 });

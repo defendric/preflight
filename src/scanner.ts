@@ -29,7 +29,7 @@ function runStaticChecks(root: string): { findings: Finding[]; stacks: string[];
         severity: "info",
         confidence: "low",
         description: `The ${check.id} check threw an error and was skipped: ${(err as Error).message}`,
-        remediation: "Please report this at https://github.com/defendric/defendric-scan/issues",
+        remediation: "Please report this at https://github.com/defendric/preflight/issues",
       });
     }
   }

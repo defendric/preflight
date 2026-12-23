@@ -34,7 +34,7 @@ async function get(url: string, headers: Record<string, string> = {}): Promise<P
       method: "GET",
       redirect: "manual",
       signal: ctrl.signal,
-      headers: { "user-agent": "defendric-scan/0.1 (+https://defendric.com)", ...headers },
+      headers: { "user-agent": "defendric-preflight/0.1 (+https://defendric.com)", ...headers },
     });
     let body = "";
     try {
@@ -231,7 +231,7 @@ export async function scanUrl(
   }
 
   // ---- Error / stack-trace disclosure ----
-  const errProbe = await get(base + "/defendric-scan-nonexistent-" + Date.now());
+  const errProbe = await get(base + "/preflight-nonexistent-" + Date.now());
   if (errProbe && /at\s+\/.+:\d+:\d+|Traceback \(most recent call last\)|Exception in|stack trace|\.java:\d+\)|node_modules\/.+:\d+/i.test(errProbe.body)) {
     findings.push({
       ruleId: "DS-LIVE-STACK",

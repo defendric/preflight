@@ -1,11 +1,11 @@
 {
-  "name": "defendric-scan",
+  "name": "@defendric/preflight",
   "version": "0.1.0",
-  "description": "Catch the security bugs in your vibe-coded app before you ship it. Run it yourself, or connect it to your AI (MCP) and ask it to scan your project before you go live.",
+  "description": "Catch the security bugs in your vibe-coded app before you ship it. Run it yourself, or connect it to your AI (MCP) and ask it to run a preflight security check before you go live.",
   "type": "module",
   "bin": {
-    "defendric-scan": "dist/cli.js",
-    "defendric-scan-mcp": "dist/mcp.js"
+    "preflight": "dist/cli.js",
+    "preflight-mcp": "dist/mcp.js"
   },
   "files": [
     "dist",
@@ -15,7 +15,6 @@
   "scripts": {
     "build": "tsc -p tsconfig.json && chmod +x dist/cli.js dist/mcp.js",
     "dev": "tsx src/cli.ts",
-    "scan": "tsx src/cli.ts",
     "mcp": "tsx src/mcp.ts",
     "test": "node --test --import tsx ./test/*.test.ts"
   },
@@ -30,7 +29,7 @@
     "vibe-coding",
     "nextjs",
     "supabase",
-    "prelaunch",
+    "preflight",
     "defendric"
   ],
   "author": "Defendric",
@@ -38,7 +37,10 @@
   "homepage": "https://defendric.com",
   "repository": {
     "type": "git",
-    "url": "https://github.com/defendric/defendric-scan"
+    "url": "https://github.com/defendric/preflight"
+  },
+  "publishConfig": {
+    "access": "public"
   },
   "engines": {
     "node": ">=18"

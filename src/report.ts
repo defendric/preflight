@@ -35,7 +35,7 @@ export function renderTerminal(result: ScanResult, useColor = true): string {
   const out: string[] = [];
 
   out.push("");
-  out.push(`${c.bold}${c.cyan}  Defendric Scan${c.reset} ${c.dim}· pre-launch security check${c.reset}`);
+  out.push(`${c.bold}${c.cyan}  Defendric Preflight${c.reset} ${c.dim}· pre-launch security check${c.reset}`);
   out.push(`${c.dim}  ${result.filesScanned} files · stacks: ${result.stacks.join(", ") || "unknown"}${c.reset}`);
   out.push("");
 
@@ -80,7 +80,7 @@ export function renderTerminal(result: ScanResult, useColor = true): string {
 export function renderMarkdown(result: ScanResult): string {
   const s = result.summary;
   const lines: string[] = [];
-  lines.push(`# Defendric Scan report`);
+  lines.push(`# Defendric Preflight report`);
   lines.push("");
   lines.push(`**Launch readiness: ${result.score}/100 — ${result.grade}**`);
   lines.push("");

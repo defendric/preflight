@@ -1,6 +1,6 @@
 <div align="center">
 
-# 🛡️ Defendric Scan
+# 🛡️ Defendric Preflight
 
 ### Catch the security bugs in your app **before** you ship it.
 
@@ -19,7 +19,7 @@ Run it yourself — or **connect it to the AI you already code with** and just s
 
 AI writes most of the code in a lot of apps now. It's fast — and it ships the same security bugs over and over: a `.env` committed to GitHub, a Supabase `service_role` key dropped into the browser, an API route with no auth check, debug mode left on. Attackers run bots that find these within **minutes** of you going live.
 
-**Defendric Scan is the check you run right before you deploy.** It's built for people shipping real apps fast — not for security experts. Every finding tells you what's wrong, why it matters, and exactly how to fix it.
+**Defendric Preflight is the check you run right before you deploy.** It's built for people shipping real apps fast — not for security experts. Every finding tells you what's wrong, why it matters, and exactly how to fix it.
 
 > Nothing leaves your machine. The scan runs locally; no code, findings or telemetry are sent anywhere.
 
@@ -27,15 +27,15 @@ AI writes most of the code in a lot of apps now. It's fast — and it ships the 
 
 ```bash
 # scan the current folder — no install needed
-npx defendric-scan
+npx @defendric/preflight
 
 # or install it
-npm install -g defendric-scan
-defendric-scan ./my-app
+npm install -g @defendric/preflight
+preflight ./my-app
 ```
 
 ```
-  Defendric Scan · pre-launch security check
+  Defendric Preflight · pre-launch security check
   11 files · stacks: nextjs, supabase, express
 
   Launch readiness: 0/100   DO NOT SHIP
@@ -51,22 +51,22 @@ defendric-scan ./my-app
 
 ## Connect it to your AI (the fun part)
 
-Defendric Scan ships as an **MCP server**, so your coding assistant can run it for you and explain the results in its own words. Works with Claude, Cursor, Windsurf, VS Code, Claude Code — anything that speaks [MCP](https://modelcontextprotocol.io).
+Defendric Preflight ships as an **MCP server**, so your coding assistant can run it for you and explain the results in its own words. Works with Claude, Cursor, Windsurf, VS Code, Claude Code — anything that speaks [MCP](https://modelcontextprotocol.io).
 
 **Claude Desktop / Claude Code** — add to your MCP config:
 
 ```json
 {
   "mcpServers": {
-    "defendric-scan": {
+    "preflight": {
       "command": "npx",
-      "args": ["-y", "defendric-scan-mcp"]
+      "args": ["-y", "--package", "@defendric/preflight", "preflight-mcp"]
     }
   }
 }
 ```
 
-**Cursor / Windsurf** — add the same `defendric-scan-mcp` command in Settings → MCP.
+**Cursor / Windsurf** — add the same `preflight-mcp` command in Settings → MCP.
 
 Then just ask:
 
@@ -100,7 +100,7 @@ Your AI calls the `scan_project` tool, reads the findings, and walks you through
 
 ```bash
 # source scan + safe live checks against your running app
-defendric-scan . --url http://localhost:3000
+preflight . --url http://localhost:3000
 ```
 
 The live checks are **passive and localhost/private-only** by default — a launch sanity check, not a penetration test. It refuses non-local targets unless you pass `--allow-remote-target` for a host you own.
@@ -110,18 +110,18 @@ The live checks are **passive and localhost/private-only** by default — a laun
 Fail a pull request if anything serious shows up:
 
 ```bash
-npx defendric-scan . --fail-on high
+npx @defendric/preflight . --fail-on high
 ```
 
 ```yaml
 # .github/workflows/security.yml
-- run: npx defendric-scan . --fail-on high
+- run: npx @defendric/preflight . --fail-on high
 ```
 
 ## Options
 
 ```
-defendric-scan [path] [options]
+preflight [path] [options]
 
   --url, -u <url>     also run safe live checks against a running app
   --json              structured JSON output

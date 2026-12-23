@@ -1,4 +1,4 @@
-# CLAUDE.md — defendric-scan
+# CLAUDE.md — preflight
 
 Pre-launch security scanner for vibe-coded apps. CLI + MCP server. TypeScript, zero-runtime-dependency core (only the MCP SDK). Local-only: it must never send code, findings or telemetry anywhere.
 
