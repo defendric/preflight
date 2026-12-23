@@ -37,7 +37,7 @@
   "homepage": "https://defendric.com",
   "repository": {
     "type": "git",
-    "url": "https://github.com/defendric/preflight"
+    "url": "git+https://github.com/defendric/preflight.git"
   },
   "publishConfig": {
     "access": "public"

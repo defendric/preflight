@@ -5,3 +5,6 @@ dist/
 # Root env only — fixtures/**/.env are intentional test data and must stay committed.
 /.env
 /.env*.local
+
+# internal strategy doc — never in the repo
+SESSION_HANDOFF.md
