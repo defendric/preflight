@@ -1,0 +1,102 @@
+#!/usr/bin/env node
+import { writeFileSync } from "node:fs";
+import { scan } from "./scanner.js";
+import { renderTerminal, renderMarkdown } from "./report.js";
+
+const VERSION = "0.1.0";
+
+interface Args {
+  path: string;
+  json: boolean;
+  markdown: boolean;
+  out?: string;
+  noColor: boolean;
+  failOn?: "critical" | "high" | "medium" | "low";
+  help: boolean;
+  version: boolean;
+}
+
+function parse(argv: string[]): Args {
+  const a: Args = { path: ".", json: false, markdown: false, noColor: false, help: false, version: false };
+  for (let i = 0; i < argv.length; i++) {
+    const arg = argv[i];
+    switch (arg) {
+      case "-h": case "--help": a.help = true; break;
+      case "-v": case "--version": a.version = true; break;
+      case "--json": a.json = true; break;
+      case "--markdown": case "--md": a.markdown = true; break;
+      case "--no-color": a.noColor = true; break;
+      case "--out": case "-o": a.out = argv[++i]; break;
+      case "--fail-on": a.failOn = argv[++i] as Args["failOn"]; break;
+      default:
+        if (!arg.startsWith("-")) a.path = arg;
+    }
+  }
+  return a;
+}
+
+const HELP = `
+defendric-scan ${VERSION} — catch security bugs before you ship.
+
+USAGE
+  defendric-scan [path] [options]
+
+ARGUMENTS
+  path                 Project folder to scan (default: current directory)
+
+OPTIONS
+  --json               Output findings as JSON
+  --markdown, --md     Output a Markdown report (good for PR comments)
+  --out, -o <file>     Write the report to a file instead of stdout
+  --fail-on <sev>      Exit non-zero if any finding >= this severity
+                       (critical|high|medium|low) — use in CI
+  --no-color           Disable ANSI colors
+  --version, -v        Print version
+  --help, -h           Show this help
+
+EXAMPLES
+  defendric-scan                      # scan the current project
+  defendric-scan ./my-app --fail-on high
+  defendric-scan . --md -o report.md
+  npx defendric-scan
+
+Connect it to your AI with the MCP server:  defendric-scan-mcp
+Docs & human pentests:  https://defendric.com
+`;
+
+function main(): void {
+  const args = parse(process.argv.slice(2));
+  if (args.help) { process.stdout.write(HELP); return; }
+  if (args.version) { process.stdout.write(VERSION + "\n"); return; }
+
+  let result;
+  try {
+    result = scan(args.path);
+  } catch (err) {
+    process.stderr.write(`defendric-scan: ${(err as Error).message}\n`);
+    process.exit(2);
+  }
+
+  let output: string;
+  if (args.json) output = JSON.stringify(result, null, 2);
+  else if (args.markdown) output = renderMarkdown(result);
+  else output = renderTerminal(result, !args.noColor && process.stdout.isTTY !== false);
+
+  if (args.out) {
+    writeFileSync(args.out, output.replace(/\x1b\[[0-9;]*m/g, ""));
+    process.stdout.write(`Report written to ${args.out}\n`);
+  } else {
+    process.stdout.write(output + "\n");
+  }
+
+  if (args.failOn) {
+    const rank = { critical: 0, high: 1, medium: 2, low: 3 } as const;
+    const threshold = rank[args.failOn];
+    const hit = result.findings.some(
+      (f) => f.severity in rank && rank[f.severity as keyof typeof rank] <= threshold,
+    );
+    if (hit) process.exit(1);
+  }
+}
+
+main();

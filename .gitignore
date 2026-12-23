@@ -1,0 +1,7 @@
+node_modules/
+dist/
+*.log
+.DS_Store
+# Root env only — fixtures/**/.env are intentional test data and must stay committed.
+/.env
+/.env*.local
