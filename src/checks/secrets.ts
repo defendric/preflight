@@ -1,5 +1,5 @@
 import type { Check, Finding } from "../types.js";
-import { matches, redact, snippetAt } from "./helpers.js";
+import { matches, redactedSnippetAt } from "./helpers.js";
 
 interface SecretPattern {
   ruleId: string;
@@ -43,7 +43,7 @@ export const secretsCheck: Check = {
             cwe: "CWE-798",
             file: f.rel,
             line,
-            snippet: snippetAt(f, m.index).replace(m[0], redact(m[0])),
+            snippet: redactedSnippetAt(f, m.index, m[0]),
             description:
               `A ${p.name.toLowerCase()} appears directly in \`${f.rel}\`. Hardcoded credentials get committed, shared and leaked; anyone with the source has the key.`,
             remediation:
@@ -68,7 +68,7 @@ export const secretsCheck: Check = {
           cwe: "CWE-798",
           file: f.rel,
           line: ctx.lineOf(f.text, m.index),
-          snippet: snippetAt(f, m.index).replace(val, redact(val)),
+          snippet: redactedSnippetAt(f, m.index, val),
           description:
             `A secret-named field in \`${f.rel}\` is set to a hardcoded string rather than read from the environment.`,
           remediation:

@@ -7,6 +7,7 @@
 Point it at your project. Get a launch-readiness score and a plain-English list of what to fix.
 Run it yourself — or **connect it to the AI you already code with** and just say *"scan my app before I deploy."*
 
+[![npm](https://img.shields.io/npm/v/@defendric/preflight.svg)](https://www.npmjs.com/package/@defendric/preflight)
 [![License](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
 [![Node](https://img.shields.io/badge/node-%3E%3D18-green.svg)](https://nodejs.org)
 ![MCP](https://img.shields.io/badge/MCP-ready-7c3aed.svg)
@@ -146,6 +147,10 @@ Automated scanning catches the **known patterns**. It can't reason about your ap
 - VS Code extension
 
 Contributions welcome — open an issue or PR.
+
+## ⭐ Found something scary?
+
+If Preflight caught a bug before it hit production, **star the repo** — it helps other developers find it before they ship too.
 
 ## License
 

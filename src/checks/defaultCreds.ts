@@ -26,8 +26,12 @@ export const defaultCredsCheck: Check = {
         });
       }
 
-      // Admin/auth check short-circuited: `if (true)` guards, disabled middleware.
-      for (const { m, line } of matches(ctx, f, /(?:isAdmin|isAuthenticated|requireAuth|checkAuth|authorized)\s*=\s*true\b/i)) {
+      // Admin/auth check short-circuited: a role/guard flag hardcoded to true.
+      for (const { m, line } of matches(ctx, f, /(?:isAdmin|requireAuth|checkAuth|isAuthorized|hasAccess|bypassAuth|skipAuth)\s*=\s*true\b/i)) {
+        // Skip obvious React state (`const [x, setX] = useState(true)`) and
+        // destructuring — those are benign UI state, not an auth override.
+        const lineText = snippetAt(f, m.index);
+        if (/useState|const\s*\[|let\s*\[|=>\s*true/.test(lineText)) continue;
         findings.push({
           ruleId: "DS-CREDS-002",
           title: "Authorization flag hardcoded to `true`",

@@ -1,5 +1,5 @@
 import type { Check, Finding } from "../types.js";
-import { matches, redact, snippetAt } from "./helpers.js";
+import { matches, redactedSnippetAt } from "./helpers.js";
 
 interface Pat { ruleId: string; name: string; re: RegExp; severity: Finding["severity"]; }
 
@@ -46,7 +46,7 @@ export const moreSecretsCheck: Check = {
             cwe: "CWE-798",
             file: f.rel,
             line,
-            snippet: snippetAt(f, m.index).replace(m[0], redact(m[0])),
+            snippet: redactedSnippetAt(f, m.index, m[0]),
             description: `A ${p.name.toLowerCase()} is present in \`${f.rel}\`. Anyone with this file (or the repo) can use the credential.`,
             remediation: "Move it to a runtime environment variable (never a public-prefixed one), rotate the exposed value, and remove it from git history.",
           });

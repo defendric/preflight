@@ -42,6 +42,20 @@ export function snippetAt(file: SourceFile, index: number, length = 120): string
   return file.text.slice(lineStart, lineEnd).trim().slice(0, length);
 }
 
+/**
+ * Like snippetAt, but redacts `secret` on the FULL line BEFORE truncating, so a
+ * secret longer than the snippet window can never survive into the output.
+ * (Truncating first and then .replace()-ing can silently miss the match.)
+ */
+export function redactedSnippetAt(file: SourceFile, index: number, secret: string, length = 120): string {
+  const lineStart = file.text.lastIndexOf("\n", index) + 1;
+  let lineEnd = file.text.indexOf("\n", index);
+  if (lineEnd === -1) lineEnd = file.text.length;
+  let line = file.text.slice(lineStart, lineEnd);
+  if (secret) line = line.split(secret).join(redact(secret));
+  return line.trim().slice(0, length);
+}
+
 export function finding(f: Finding): Finding {
   return f;
 }

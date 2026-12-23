@@ -77,6 +77,18 @@ async function main(): Promise<void> {
   if (args.help) { process.stdout.write(HELP); return; }
   if (args.version) { process.stdout.write(VERSION + "\n"); return; }
 
+  // Validate --fail-on up front: an unknown value must error, never silently pass CI.
+  if (args.failOn !== undefined && !["critical", "high", "medium", "low"].includes(args.failOn)) {
+    process.stderr.write(`preflight: invalid --fail-on value '${args.failOn}' (use one of: critical, high, medium, low)\n`);
+    process.exit(2);
+    return;
+  }
+  if (args.url !== undefined && args.url.length === 0) {
+    process.stderr.write("preflight: --url needs a value, e.g. --url http://localhost:3000\n");
+    process.exit(2);
+    return;
+  }
+
   let result;
   try {
     result = await runScan({ path: args.path, url: args.url, allowRemote: args.allowRemote });
@@ -89,7 +101,7 @@ async function main(): Promise<void> {
   let output: string;
   if (args.json) output = JSON.stringify(result, null, 2);
   else if (args.markdown) output = renderMarkdown(result);
-  else output = renderTerminal(result, !args.noColor && process.stdout.isTTY !== false);
+  else output = renderTerminal(result, !args.noColor && !!process.stdout.isTTY);
 
   if (args.out) {
     writeFileSync(args.out, output.replace(/\x1b\[[0-9;]*m/g, ""));

@@ -16,7 +16,8 @@
     "build": "tsc -p tsconfig.json && chmod +x dist/cli.js dist/mcp.js",
     "dev": "tsx src/cli.ts",
     "mcp": "tsx src/mcp.ts",
-    "test": "node --test --import tsx ./test/*.test.ts"
+    "test": "node --test --import tsx ./test/*.test.ts",
+    "prepublishOnly": "npm run build"
   },
   "keywords": [
     "security",

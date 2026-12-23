@@ -17,7 +17,8 @@ export const envFilesCheck: Check = {
       ignored.has(".env") ||
       ignored.has(".env*") ||
       ignored.has("*.env") ||
-      ctx.gitignore.some((l) => /^\.?env/i.test(l.replace(/^\/+/, "")));
+      // A .gitignore entry that actually targets .env files — not e.g. "environment/".
+      ctx.gitignore.some((l) => /^\/?\.env(\.[*\w]+)?$|^\*?\.env$|^\.env\*/.test(l.replace(/\/+$/, "")));
 
     // 1) A real .env (not .env.example) present in the tree.
     for (const f of ctx.files) {

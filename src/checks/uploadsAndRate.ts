@@ -32,11 +32,13 @@ export const uploadsAndRateCheck: Check = {
 
     // Missing rate limit on an Express login/auth route.
     if (ctx.stacks.has("express")) {
+      // One shared pattern for detect + locate, so they can never disagree (a
+      // mismatch previously let a /sign-in-only project crash the check).
+      const authRouteRe = /app\.(post|put)\s*\(\s*["'`][^"'`]*(login|signin|sign-in|auth|register|signup|reset|forgot|otp)/i;
       const usesLimiter = ctx.files.some((f) => /express-rate-limit|rate-limiter-flexible|@upstash\/ratelimit|fastify-rate-limit/.test(f.text));
-      const hasLoginRoute = ctx.files.some((f) => /app\.(post|put)\s*\(\s*["'`][^"'`]*(login|signin|sign-in|auth|register|signup|reset|forgot|otp)/i.test(f.text));
-      if (hasLoginRoute && !usesLimiter) {
-        const f = ctx.files.find((x) => /app\.(post|put)\s*\(\s*["'`][^"'`]*(login|signin|auth|register|signup|reset|forgot|otp)/i.test(x.text))!;
-        const idx = f.text.search(/app\.(post|put)\s*\(\s*["'`][^"'`]*(login|signin|auth|register|signup|reset|forgot|otp)/i);
+      const f = ctx.files.find((x) => authRouteRe.test(x.text));
+      if (f && !usesLimiter) {
+        const idx = f.text.search(authRouteRe);
         findings.push({
           ruleId: "DS-UP-002",
           title: "No rate limiting on authentication routes",

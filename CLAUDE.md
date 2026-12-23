@@ -14,7 +14,7 @@ Pre-launch security scanner for vibe-coded apps. CLI + MCP server. TypeScript, z
 - `src/checks/index.ts` — the `CHECKS` registry (order = report order).
 - `src/scanner.ts` — runs all checks, dedupes, sorts, scores.
 - `src/score.ts` — 0–100 launch-readiness score (severity × confidence).
-- `src/report.ts` — terminal / markdown renderers (+ the Defendric funnel CTA).
+- `src/report.ts` — terminal / markdown renderers (+ the closing "get a human review" note).
 - `src/cli.ts` — argument parsing, output, `--fail-on` exit codes.
 - `src/mcp.ts` — MCP stdio server exposing the `scan_project` tool to any AI client.
 
@@ -28,4 +28,4 @@ Pre-launch security scanner for vibe-coded apps. CLI + MCP server. TypeScript, z
 - **Local-only.** No network calls in the core. If a feature ever needs one (rule updates, OSV db), it must be explicit and opt-in.
 - **No false-positive spam.** Prefer `confidence: "low"` over a confident wrong call; the score weights low-confidence findings down.
 - **Never print raw secrets.** Redact captured values (`redact()` in `helpers.ts`).
-- Keep the funnel line (→ defendric.com) in reports; it's the point of the project.
+- Keep the closing line recommending a human security review (→ defendric.com) in reports.

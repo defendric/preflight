@@ -60,7 +60,7 @@ export function renderTerminal(result: ScanResult, useColor = true): string {
   }
 
   for (const f of result.findings) {
-    if (f.severity === "info" && f.ruleId !== "DS-INTERNAL") continue;
+    if (f.severity === "info" && f.ruleId !== "DS-INTERNAL" && f.ruleId !== "DS-LIVE-UNREACHABLE") continue;
     const loc = f.file ? `${f.file}${f.line ? ":" + f.line : ""}` : "project-wide";
     out.push(`  ${sevColor(c, f.severity)}${SEV_LABEL[f.severity]}${c.reset}  ${c.bold}${f.title}${c.reset}  ${c.dim}[${f.ruleId}]${c.reset}`);
     out.push(`        ${c.gray}${loc}${f.confidence === "low" ? "  (low confidence)" : ""}${c.reset}`);
@@ -92,7 +92,7 @@ export function renderMarkdown(result: ScanResult): string {
     lines.push("No issues found by the current checks.");
   } else {
     for (const f of result.findings) {
-      if (f.severity === "info" && f.ruleId !== "DS-INTERNAL") continue;
+      if (f.severity === "info" && f.ruleId !== "DS-INTERNAL" && f.ruleId !== "DS-LIVE-UNREACHABLE") continue;
       const loc = f.file ? `\`${f.file}${f.line ? ":" + f.line : ""}\`` : "_project-wide_";
       lines.push(`### ${f.severity.toUpperCase()} — ${f.title}`);
       lines.push(`${loc} · \`${f.ruleId}\`${f.owasp ? ` · ${f.owasp}` : ""}${f.confidence === "low" ? " · low confidence" : ""}`);

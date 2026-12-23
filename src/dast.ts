@@ -3,8 +3,10 @@ import type { Finding } from "./types.js";
 /**
  * Passive / safe-active checks against a RUNNING app.
  *
- * Safety: by default this only runs against localhost / private / *.local
- * hosts (the app you own and are about to launch). It sends a small number
+ * Safety: by default this only runs against localhost, *.localhost and
+ * private-range IPv4 literals (the app you own and are about to launch),
+ * and only when the host is an exact IP literal — never a DNS name that
+ * merely starts with a private prefix. It sends a small number
  * of benign GET requests — no exploits, no auth bypass, no fuzzing. This is
  * a launch sanity check, not a penetration test.
  */
@@ -14,8 +16,12 @@ const PRIVATE_V4 = /^(10\.|127\.|0\.0\.0\.0$|169\.254\.|192\.168\.|172\.(1[6-9]|
 export function isLocalTarget(hostname: string): boolean {
   const h = hostname.replace(/^\[|\]$/g, "").toLowerCase();
   if (h === "localhost" || h === "::1" || h === "0:0:0:0:0:0:0:1") return true;
-  if (h.endsWith(".local") || h.endsWith(".localhost") || h.endsWith(".test")) return true;
-  if (PRIVATE_V4.test(h)) return true;
+  // RFC 6761: *.localhost is reserved and resolves to loopback.
+  if (h.endsWith(".localhost")) return true;
+  // Private/loopback IPv4 — ONLY when the host is an exact dotted-quad literal,
+  // so a name like "127.0.0.1.evil.com" (which merely starts with a private
+  // prefix) can never ride through. This is the tool's core safety guarantee.
+  if (/^\d{1,3}(?:\.\d{1,3}){3}$/.test(h) && PRIVATE_V4.test(h)) return true;
   return false;
 }
 
