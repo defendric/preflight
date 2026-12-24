@@ -12,6 +12,10 @@ Run it yourself — or **connect it to the AI you already code with** and just s
 [![Node](https://img.shields.io/badge/node-%3E%3D18-green.svg)](https://nodejs.org)
 ![MCP](https://img.shields.io/badge/MCP-ready-7c3aed.svg)
 
+<br>
+
+<img src="https://raw.githubusercontent.com/defendric/preflight/main/demo.gif" alt="Defendric Preflight scanning an app and reporting a 0/100 launch-readiness score with critical findings" width="760">
+
 </div>
 
 ---
