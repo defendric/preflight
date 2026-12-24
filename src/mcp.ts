@@ -14,9 +14,10 @@ import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js"
 import { CallToolRequestSchema, ListToolsRequestSchema } from "@modelcontextprotocol/sdk/types.js";
 import { runScan } from "./scanner.js";
 import { renderMarkdown } from "./report.js";
+import { VERSION } from "./version.js";
 
 const server = new Server(
-  { name: "defendric-preflight", version: "0.1.0" },
+  { name: "defendric-preflight", version: VERSION },
   { capabilities: { tools: {} } },
 );
 

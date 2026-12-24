@@ -1,4 +1,5 @@
 import type { Check, Finding } from "../types.js";
+import { scrub } from "../scrub.js";
 import { matches, snippetAt } from "./helpers.js";
 
 /** DS-DOCKER: Dockerfile and docker-compose misconfiguration. */
@@ -25,14 +26,14 @@ export const dockerCheck: Check = {
             "Pin to a specific tag or, better, a digest (`image@sha256:...`)."));
         }
         // Secrets in ENV/ARG.
-        for (const { m, line } of matches(ctx, f, /^\s*(ENV|ARG)\s+\w*(PASSWORD|SECRET|TOKEN|KEY|APIKEY)\w*\s*[= ]\s*\S+/im)) {
-          findings.push(mk("DS-DOCKER-003", "Secret baked into image via ENV/ARG", "high", f.rel, line, snippetAt(f, m.index),
+        for (const { m, line } of matches(ctx, f, /^[ \t]*(ENV|ARG)[ \t]+(\w*(?:PASSWORD|SECRET|TOKEN|KEY)\w*)[ \t]*[= \t][ \t]*\S+/im)) {
+          findings.push(mk("DS-DOCKER-003", "Secret baked into image via ENV/ARG", "high", f.rel, line, `${m[1]} ${m[2]}=****`,
             "Secrets set with ENV/ARG are stored in the image layers and readable by anyone who pulls the image (`docker history`).",
             "Pass secrets at runtime (env vars / secret mounts), never bake them into the image."));
         }
         // curl | sh
         for (const { m, line } of matches(ctx, f, /curl[^\n|]*\|\s*(sudo\s+)?(sh|bash)\b/)) {
-          findings.push(mk("DS-DOCKER-004", "Piping a remote script to a shell", "medium", f.rel, line, snippetAt(f, m.index),
+          findings.push(mk("DS-DOCKER-004", "Piping a remote script to a shell", "medium", f.rel, line, `curl ${scrub(/https?:\/\/[^\s"'|]+/.exec(m[0])?.[0] ?? "…")} | ${m[2]}`,
             "`curl ... | sh` runs whatever the server returns, with no integrity check — a classic supply-chain risk.",
             "Download to a file, verify a checksum, then run it."));
         }

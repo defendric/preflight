@@ -10,7 +10,7 @@ export const dependenciesCheck: Check = {
     const pkg = ctx.files.find((f) => f.rel === "package.json");
 
     if (pkg) {
-      const hasLock = ["package-lock.json", "pnpm-lock.yaml", "yarn.lock", "bun.lockb"].some((l) => ctx.allPaths.has(l));
+      const hasLock = ["package-lock.json", "pnpm-lock.yaml", "yarn.lock", "bun.lock", "bun.lockb"].some((l) => ctx.allPaths.has(l));
       if (!hasLock) {
         findings.push({
           ruleId: "DS-DEP-001",

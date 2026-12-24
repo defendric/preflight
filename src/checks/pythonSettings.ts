@@ -15,7 +15,7 @@ export const pythonSettingsCheck: Check = {
       // Django hardcoded SECRET_KEY
       for (const { m, line } of matches(ctx, f, /SECRET_KEY\s*=\s*["'][^"']{8,}["']/)) {
         if (/environ|getenv|config\(|os\.getenv/.test(f.text.slice(m.index, m.index + 80))) continue;
-        findings.push(mk("DS-PY-001", "Django `SECRET_KEY` hardcoded", "high", "A02:2021", "CWE-798", f.rel, line, snippetAt(f, m.index).replace(/["'][^"']{8,}["']/, '"****"'),
+        findings.push(mk("DS-PY-001", "Django `SECRET_KEY` hardcoded", "high", "A02:2021", "CWE-798", f.rel, line, snippetAt(f, m.index),
           "A hardcoded Django SECRET_KEY lets anyone with the source forge sessions, signed cookies and password-reset tokens.",
           "Load SECRET_KEY from an environment variable and rotate it if it was committed."));
       }
@@ -27,7 +27,7 @@ export const pythonSettingsCheck: Check = {
       }
       // Flask SECRET_KEY hardcoded
       for (const { m, line } of matches(ctx, f, /app\.(?:secret_key|config\[["']SECRET_KEY["']\])\s*=\s*["'][^"']{4,}["']/)) {
-        findings.push(mk("DS-PY-003", "Flask `SECRET_KEY` hardcoded", "high", "A02:2021", "CWE-798", f.rel, line, snippetAt(f, m.index).replace(/["'][^"']{4,}["']/, '"****"'),
+        findings.push(mk("DS-PY-003", "Flask `SECRET_KEY` hardcoded", "high", "A02:2021", "CWE-798", f.rel, line, snippetAt(f, m.index),
           "A hardcoded Flask secret key lets attackers forge session cookies.",
           "Load it from an environment variable."));
       }

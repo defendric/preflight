@@ -7,6 +7,8 @@ Pre-launch security scanner for vibe-coded apps. CLI + MCP server. TypeScript, z
 - `npm run dev -- <path>` — run the CLI from source (tsx).
 - `node dist/cli.js fixtures/vulnerable-app` — scan the vulnerable fixture (should score 0).
 - `node dist/cli.js fixtures/safe-app` — scan the clean fixture (should score 100, zero findings).
+- `node dist/cli.js fixtures/safe-supabase-app` — a correct Next.js + Supabase app (should also score 100).
+- `npm test` — run the tests.
 
 ## Architecture
 - `src/walk.ts` — walks the project, loads text files, detects stacks, builds `ScanContext`.
@@ -14,6 +16,7 @@ Pre-launch security scanner for vibe-coded apps. CLI + MCP server. TypeScript, z
 - `src/checks/index.ts` — the `CHECKS` registry (order = report order).
 - `src/scanner.ts` — runs all checks, dedupes, sorts, scores.
 - `src/score.ts` — 0–100 launch-readiness score (severity × confidence).
+- `src/scrub.ts` — makes any quoted line of user code safe to print.
 - `src/report.ts` — terminal / markdown renderers (+ the closing "get a human review" note).
 - `src/cli.ts` — argument parsing, output, `--fail-on` exit codes.
 - `src/mcp.ts` — MCP stdio server exposing the `scan_project` tool to any AI client.
@@ -27,5 +30,5 @@ Pre-launch security scanner for vibe-coded apps. CLI + MCP server. TypeScript, z
 ## Rules
 - **Local-only.** No network calls in the core. If a feature ever needs one (rule updates, OSV db), it must be explicit and opt-in.
 - **No false-positive spam.** Prefer `confidence: "low"` over a confident wrong call; the score weights low-confidence findings down.
-- **Never print raw secrets.** Redact captured values (`redact()` in `helpers.ts`).
+- **Never print raw secrets.** Quote user code only through `snippetAt()` / `redactedSnippetAt()`, which pass it through `scrub()` (`src/scrub.ts`): quoted values are hidden unless known to be harmless. Add new rules' risky lines to `test/redaction.test.ts`.
 - Keep the closing line recommending a human security review (→ defendric.com) in reports.

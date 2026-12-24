@@ -2,8 +2,7 @@
 import { writeFileSync } from "node:fs";
 import { runScan } from "./scanner.js";
 import { renderTerminal, renderMarkdown } from "./report.js";
-
-const VERSION = "0.1.0";
+import { VERSION } from "./version.js";
 
 interface Args {
   path: string;
@@ -44,6 +43,8 @@ preflight ${VERSION} — catch security bugs before you ship.
 
 USAGE
   preflight [path] [options]
+  preflight mcp        Start the MCP server (same as preflight-mcp).
+                       To scan a folder named "mcp", use ./mcp
 
 ARGUMENTS
   path                 Project folder to scan (default: current directory)
@@ -73,7 +74,11 @@ Docs & human pentests:  https://defendric.com
 `;
 
 async function main(): Promise<void> {
-  const args = parse(process.argv.slice(2));
+  const argv = process.argv.slice(2);
+  // MCP clients that launch the package by name reach this binary, not preflight-mcp.
+  if (argv.length === 1 && argv[0] === "mcp") { await import("./mcp.js"); return; }
+
+  const args = parse(argv);
   if (args.help) { process.stdout.write(HELP); return; }
   if (args.version) { process.stdout.write(VERSION + "\n"); return; }
 

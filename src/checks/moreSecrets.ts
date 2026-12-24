@@ -71,10 +71,12 @@ export const dangerousFilesCheck: Check = {
       { re: /(^|\/)\.htpasswd$/, name: ".htpasswd file", sev: "medium", why: "Contains password hashes.", fix: "Remove and store credentials elsewhere." },
       { re: /(^|\/)dump\.rdb$/, name: "Redis dump", sev: "medium", why: "A Redis dump can contain session and cache data.", fix: "Remove and ignore it." },
     ];
+    const sqlText = new Map(ctx.files.filter((f) => f.ext === "sql").map((f) => [f.rel, f.text]));
     for (const rel of ctx.allPaths) {
       if (rel.includes("node_modules/") || rel.includes(".git/")) continue;
       for (const r of risky) {
         if (r.re.test(rel)) {
+          if (r.name === "SQL dump" && !looksLikeDump(rel, sqlText.get(rel))) continue;
           findings.push({
             ruleId: "DS-FILE-001",
             title: `${r.name} in repository`,
@@ -105,3 +107,13 @@ export const dangerousFilesCheck: Check = {
     return findings;
   },
 };
+
+/** Migrations, schemas and seeds belong in a repo; exported databases do not. */
+function looksLikeDump(rel: string, text: string | undefined): boolean {
+  if (text === undefined) return true; // not loaded: too large to be a hand-written migration
+  if (/(PostgreSQL|MySQL|MariaDB) (database )?dump/i.test(text.slice(0, 2000))) return true;
+  if (/(^|\/)(migrations?|drizzle)\//i.test(rel)) return false;
+  if (/(dump|backup|export|snapshot)[^/]*\.sql$/i.test(rel)) return true;
+  if (/(seed|fixture|sample|demo|test)/i.test(rel)) return false;
+  return /insert\s+into\s+["`\w.]*(users|accounts|customers|patients|members)\b/i.test(text);
+}

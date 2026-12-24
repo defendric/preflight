@@ -20,7 +20,7 @@ export const defaultCredsCheck: Check = {
           cwe: "CWE-798",
           file: f.rel,
           line,
-          snippet: snippetAt(f, m.index).replace(/["'`][^"'`]+["'`]\s*$/, '"****"'),
+          snippet: snippetAt(f, m.index),
           description: `A well-known weak password is hardcoded in \`${f.rel}\`. Default credentials are the first thing attackers try.`,
           remediation: "Remove the hardcoded credential, require a strong password set via environment/secret, and force a change on first use.",
         });

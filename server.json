@@ -1,0 +1,17 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.defendric/preflight",
+  "title": "Defendric Preflight",
+  "description": "Local pre-launch security scan for AI-built apps: score, plain-English findings and fixes.",
+  "repository": { "url": "https://github.com/defendric/preflight", "source": "github" },
+  "version": "0.1.2",
+  "packages": [
+    {
+      "registryType": "npm",
+      "identifier": "@defendric/preflight",
+      "version": "0.1.2",
+      "transport": { "type": "stdio" },
+      "packageArguments": [{ "type": "positional", "value": "mcp" }]
+    }
+  ]
+}

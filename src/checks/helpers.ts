@@ -1,4 +1,5 @@
 import type { Finding, ScanContext, SourceFile } from "../types.js";
+import { redact, scrub } from "../scrub.js";
 
 /** Iterate every regex match in a file, yielding the match and its 1-based line. */
 export function* matches(
@@ -27,35 +28,41 @@ export function codeFiles(ctx: ScanContext): SourceFile[] {
   );
 }
 
-/** Redact a captured secret-looking value for safe display. */
-export function redact(value: string): string {
-  const v = value.trim().replace(/^['"]|['"]$/g, "");
-  if (v.length <= 8) return "****";
-  return v.slice(0, 4) + "****" + v.slice(-2);
-}
-
-/** A trimmed, single-line snippet of the matched region for the report. */
-export function snippetAt(file: SourceFile, index: number, length = 120): string {
-  const lineStart = file.text.lastIndexOf("\n", index) + 1;
+function lineAt(file: SourceFile, index: number): string {
+  const lineStart = file.text.lastIndexOf("\n", index - 1) + 1;
   let lineEnd = file.text.indexOf("\n", index);
   if (lineEnd === -1) lineEnd = file.text.length;
-  return file.text.slice(lineStart, lineEnd).trim().slice(0, length);
+  return file.text.slice(lineStart, lineEnd).trim();
+}
+
+/** A trimmed, single-line, secret-free snippet of the matched region for the report. */
+export function snippetAt(file: SourceFile, index: number, length = 120): string {
+  return scrub(lineAt(file, index), file.ext).slice(0, length);
 }
 
 /**
- * Like snippetAt, but redacts `secret` on the FULL line BEFORE truncating, so a
- * secret longer than the snippet window can never survive into the output.
- * (Truncating first and then .replace()-ing can silently miss the match.)
+ * Like snippetAt, but for a `secret` the caller has already identified: it is
+ * replaced by a short hint. Redaction happens BEFORE truncating, so a secret
+ * longer than the snippet window can never survive into the output.
  */
 export function redactedSnippetAt(file: SourceFile, index: number, secret: string, length = 120): string {
-  const lineStart = file.text.lastIndexOf("\n", index) + 1;
-  let lineEnd = file.text.indexOf("\n", index);
-  if (lineEnd === -1) lineEnd = file.text.length;
-  let line = file.text.slice(lineStart, lineEnd);
-  if (secret) line = line.split(secret).join(redact(secret));
-  return line.trim().slice(0, length);
+  let line = lineAt(file, index);
+  // A private-key match covers only the header; scrub() needs it to hide the body.
+  if (secret && !/PRIVATE KEY-----$/.test(secret)) line = line.split(secret).join(redact(secret));
+  return scrub(line, file.ext).slice(0, length);
 }
 
 export function finding(f: Finding): Finding {
   return f;
+}
+
+/** The role claim of a Supabase-style JWT, or undefined if this is not one. */
+export function jwtRole(value: string): string | undefined {
+  const payload = /eyJ[\w-]+\.(eyJ[\w-]+)/.exec(value)?.[1];
+  if (!payload) return undefined;
+  try {
+    return (JSON.parse(Buffer.from(payload, "base64url").toString("utf8")) as { role?: string }).role;
+  } catch {
+    return undefined;
+  }
 }

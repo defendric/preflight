@@ -1,5 +1,5 @@
 import type { Check, Finding } from "../types.js";
-import { matches, redactedSnippetAt } from "./helpers.js";
+import { jwtRole, matches, redactedSnippetAt } from "./helpers.js";
 
 interface SecretPattern {
   ruleId: string;
@@ -34,10 +34,11 @@ export const secretsCheck: Check = {
       for (const p of PATTERNS) {
         if (p.ruleId === "DS-SECRET-SUPABASE-SR") continue; // handled in supabase check
         for (const { m, line } of matches(ctx, f, p.re)) {
+          const serviceRole = p.ruleId === "DS-SECRET-JWT" && jwtRole(m[0]) === "service_role";
           findings.push({
             ruleId: p.ruleId,
-            title: `${p.name} hardcoded in source`,
-            severity: p.severity,
+            title: `${serviceRole ? "Supabase service-role key" : p.name} hardcoded in source`,
+            severity: serviceRole ? "critical" : p.severity,
             confidence: p.ruleId === "DS-SECRET-OPENAI" ? "medium" : "high",
             owasp: "A07:2021",
             cwe: "CWE-798",
