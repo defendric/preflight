@@ -1,6 +1,6 @@
 {
   "name": "@defendric/preflight",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Catch the security bugs in your vibe-coded app before you ship it. Run it yourself, or connect it to your AI (MCP) and ask it to run a preflight security check before you go live.",
   "type": "module",
   "bin": {
