@@ -7,6 +7,8 @@
 Point it at your project. Get a launch-readiness score and a plain-English list of what to fix.
 Run it yourself — or **connect it to the AI you already code with** and just say *"scan my app before I deploy."*
 
+*by [**Divyaraj Dangar**](https://github.com/divyarajkdangar) · founder of [Defendric](https://defendric.com)*
+
 [![npm](https://img.shields.io/npm/v/@defendric/preflight.svg)](https://www.npmjs.com/package/@defendric/preflight)
 [![License](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![Node](https://img.shields.io/badge/node-%3E%3D18-green.svg)](https://nodejs.org)
@@ -156,6 +158,11 @@ Contributions welcome — open an issue or PR.
 
 If Preflight caught a bug before it hit production, **star the repo** — it helps other developers find it before they ship too.
 
+## Author
+
+Built by **Divyaraj Dangar** — founder of [Defendric](https://defendric.com).
+GitHub: [@divyarajkdangar](https://github.com/divyarajkdangar)
+
 ## License
 
-MIT. Built and maintained by [Defendric](https://defendric.com).
+MIT © Divyaraj Dangar / [Defendric](https://defendric.com)
