@@ -16,6 +16,7 @@ const PATTERNS: SecretPattern[] = [
   { ruleId: "DS-SECRET-GITHUB", name: "GitHub token", re: /\bgh[pousr]_[A-Za-z0-9]{36,}\b/, severity: "high" },
   { ruleId: "DS-SECRET-GOOGLE", name: "Google API key", re: /\bAIza[0-9A-Za-z_-]{35}\b/, severity: "high" },
   { ruleId: "DS-SECRET-SLACK", name: "Slack token", re: /\bxox[baprs]-[0-9A-Za-z-]{10,}\b/, severity: "high" },
+  { ruleId: "DS-SECRET-SUPABASE", name: "Supabase secret key", re: /\bsb_secret_[A-Za-z0-9_-]{16,}/, severity: "critical" },
   { ruleId: "DS-SECRET-JWT", name: "Hardcoded JWT", re: /\beyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\b/, severity: "medium" },
   { ruleId: "DS-SECRET-SUPABASE-SR", name: "Supabase service_role JWT", re: /service_role/, severity: "info" }, // refined below
 ];

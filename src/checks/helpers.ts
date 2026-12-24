@@ -1,5 +1,8 @@
 import type { Finding, ScanContext, SourceFile } from "../types.js";
-import { redact, scrub } from "../scrub.js";
+import { CODE_EXT, MASK, redact, scrub } from "../scrub.js";
+
+/** Prefixes that make a bundler or framework publish an env var to the browser. */
+export const PUBLIC_PREFIX = /^(NEXT_PUBLIC_|NUXT_PUBLIC_|VITE_|REACT_APP_|EXPO_PUBLIC_|GATSBY_|PUBLIC_)/;
 
 /** Iterate every regex match in a file, yielding the match and its 1-based line. */
 export function* matches(
@@ -35,7 +38,11 @@ function lineAt(file: SourceFile, index: number): string {
   return file.text.slice(lineStart, lineEnd).trim();
 }
 
-/** A trimmed, single-line, secret-free snippet of the matched region for the report. */
+/**
+ * A trimmed, single-line, secret-free snippet of the matched region for the report.
+ * For source code and SQL only. In YAML, shell and other config, values are not
+ * quoted, so there is no telling them apart: build the snippet from the match instead.
+ */
 export function snippetAt(file: SourceFile, index: number, length = 120): string {
   return scrub(lineAt(file, index), file.ext).slice(0, length);
 }
@@ -47,6 +54,12 @@ export function snippetAt(file: SourceFile, index: number, length = 120): string
  */
 export function redactedSnippetAt(file: SourceFile, index: number, secret: string, length = 120): string {
   let line = lineAt(file, index);
+  if (!CODE_EXT.has(file.ext)) {
+    if (/PRIVATE KEY-----$/.test(secret)) return secret + MASK;
+    // Config file: show only the name the secret is assigned to.
+    const label = /(?:^|[\s{,"'])([A-Za-z_][\w.-]{0,40}["']?\s*[:=]\s*["']?)$/.exec(line.split(secret)[0])?.[1] ?? "";
+    return scrub(label.replace(/["']/g, ""), "js") + (label.includes(":") ? " " : "") + redact(secret);
+  }
   // A private-key match covers only the header; scrub() needs it to hide the body.
   if (secret && !/PRIVATE KEY-----$/.test(secret)) line = line.split(secret).join(redact(secret));
   return scrub(line, file.ext).slice(0, length);

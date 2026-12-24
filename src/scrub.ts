@@ -20,7 +20,7 @@ const SAFE_WORD =
   /^(?:|\*|none|[hrpe]s(?:256|384|512)|md[245]|sha-?(?:1|224|256|384|512)|(?:des|3des|des3|des-ede3?|rc2|rc4|bf|blowfish|aes-?(?:128|192|256))(?:-(?:ecb|cbc|cfb|ofb|gcm|ctr))?|utf-?8|hex|base64(?:url)?|ascii|latin1|_blank|_self|noopener|noreferrer|noopener noreferrer|lax|strict|message|use client|use server|true|false|latest|x|0\.0\.0\.0|127\.0\.0\.1|localhost)$/i;
 
 const NAME = /^[A-Za-z_][\w.:-]{0,39}$/;
-const CODE_EXT = new Set(["js", "jsx", "ts", "tsx", "mjs", "cjs", "vue", "svelte", "go", "rb", "php", "java", "py"]);
+export const CODE_EXT = new Set(["js", "jsx", "ts", "tsx", "mjs", "cjs", "vue", "svelte", "go", "rb", "php", "java", "py"]);
 
 export function hasSecretShape(value: string): boolean {
   return value.search(TOKEN_SHAPES) !== -1;
@@ -43,10 +43,11 @@ function scrubUrl(url: string): string {
 }
 
 /** Text of a string literal (or one static chunk of a template), made safe to show. */
-function scrubLiteral(text: string): string {
+function scrubLiteral(text: string, code = true): string {
   if (SAFE_WORD.test(text)) return text;
   if (/^[\w-]{4}\*{4}[\w-]{2}$/.test(text)) return text; // a hint redact() already produced
-  if (/^\$\{\{[^}]*\}\}$|^\$\{?\w+\}?$/.test(text)) return text; // a variable reference
+  // A variable reference. In code, "$x" is just a string that starts with a dollar.
+  if (!code && /^\$\{\{[^}]*\}\}$|^\$\{\w+\}$|^\$[A-Z_][A-Z0-9_]*$/.test(text)) return text;
   if (/^(?:\d{1,3}(?:\.\d{1,3}){3}:)?\d{2,5}:\d{2,5}$/.test(text)) return text; // a port mapping
   if (/^[\s/?&=:.,;'"()%<>-]*$/.test(text)) return text; // punctuation between interpolations
   if (/^[a-z][\w+.-]*:\/\//i.test(text)) return scrubUrl(text);
@@ -62,6 +63,7 @@ function scrubLiteral(text: string): string {
 function isName(before: string, text: string, after: string): boolean {
   if (/(?:\brequire\s*\(|\bfrom|\bimport\s*\(?)\s*$/.test(before)) return text.length <= 80 && !hasSecretShape(text);
   if (!NAME.test(text) || hasSecretShape(text) || (text.length >= 20 && /\d/.test(text))) return false;
+  if (/\d/.test(text) && /[a-z]/.test(text) && /[A-Z]/.test(text)) return false; // reads like a password
   if (/^\s*:/.test(after) && /(?:^|[{,])\s*$/.test(before)) return true;
   if (/^\s*\]/.test(after) && /[\w)\]]\s*\[\s*$/.test(before)) return true;
   return /(?:\.(?:setItem|getItem|removeItem|get|set|header|setHeader|cookie)|\bgetenv)\s*\(\s*$/.test(before);
@@ -72,20 +74,22 @@ function scrubBare(text: string, code: boolean): string {
   let out = text
     .replace(/\b[a-z][\w+.-]{1,20}:\/\/[^\s"'`<>)]+/gi, scrubUrl)
     .replace(/\b(Bearer|Basic)\s+[^\s"'`]+/gi, `$1 ${MASK}`)
-    .replace(TOKEN_SHAPES, MASK);
+    .replace(TOKEN_SHAPES, MASK)
+    // Command-line flags; also in code, where the line may sit inside a multi-line string.
+    .replace(/(\s-p)(?!ort)[^\s"'`-][^\s"'`]*/g, `$1${MASK}`)
+    .replace(/(\s--(?=[\w-]*(?:pass|pw|secret|token|key|auth|cred))[\w-]+[= ]\s*)(?!\$)[^\s"'`]+/gi, `$1${MASK}`);
   if (!code) {
     out = out
-      .replace(/(\s-{1,2}(?:user|u)[= ]\s*)[^\s"'`]+/gi, `$1${MASK}`)
-      .replace(/(\s-p)(?!ort)[^\s"'`-][^\s"'`]*/g, `$1${MASK}`)
-      .replace(/(\s--?[\w-]*(?:pass|pwd|secret|token|key|auth|cred)[\w-]*[= ]\s*)(?!\$)[^\s"'`]+/gi, `$1${MASK}`)
-      .replace(/([\w.-]*(?:pass|pwd|secret|token|key|cred|auth)[\w.-]*\s*[:=]\s*)(?![\s$"'`*])[^\s"'`]+/gi, `$1${MASK}`);
+      .replace(/(\s(?:-u|--user|-[pa])[= ]\s*)(?!\$)[^\s"'`]+/g, `$1${MASK}`)
+      .replace(/((?<![\w.-])(?=[\w.-]*(?:pass|pw|secret|token|key|cred|auth))[\w.-]+\s*[:=]\s*)(?![\s$"'`*])[^\s"'`]+/gi, `$1${MASK}`);
   }
   return out.replace(/[\w+/=-]{24,}/g, (v) => (/\d/.test(v) && /[a-z]/i.test(v) ? MASK : v));
 }
 
 /** Index just past a regex literal starting at `i`, or -1 when `/` is not one. */
 function regexEnd(line: string, i: number): number {
-  if (!/(?:^|[(,=:[!&|?{};])\s*$/.test(line.slice(Math.max(0, i - 20), i))) return -1;
+  // Not after `}`: in JSX, `value={v}/>` closes a tag.
+  if (!/(?:^|[(,=:[!&|?{;]|\breturn)\s*$/.test(line.slice(Math.max(0, i - 20), i))) return -1;
   let inClass = false;
   for (let j = i + 1; j < line.length; j++) {
     const c = line[j];
@@ -97,6 +101,30 @@ function regexEnd(line: string, i: number): number {
   return -1;
 }
 
+/** Index of the quote closing the string that opens at `i`, or the text length. Follows nested templates. */
+function stringEnd(s: string, i: number): number {
+  const quote = s[i];
+  let j = i + 1;
+  while (j < s.length && s[j] !== quote) {
+    if (s[j] === "\\") j += 2;
+    else if (quote === "`" && s[j] === "$" && s[j + 1] === "{") j = expressionEnd(s, j + 2) + 1;
+    else j++;
+  }
+  return Math.min(j, s.length);
+}
+
+/** Index of the `}` closing a `${` whose expression starts at `i`, or the text length. */
+function expressionEnd(s: string, i: number): number {
+  let depth = 1;
+  for (let j = i; j < s.length; j++) {
+    const c = s[j];
+    if (c === '"' || c === "'" || c === "`") j = stringEnd(s, j);
+    else if (c === "{") depth++;
+    else if (c === "}" && --depth === 0) return j;
+  }
+  return s.length;
+}
+
 /** Scrub the inside of a template literal, keeping `${expressions}` readable. */
 function scrubTemplate(body: string, ext: string): string {
   let out = "";
@@ -105,17 +133,25 @@ function scrubTemplate(body: string, ext: string): string {
     const open = body.indexOf("${", i);
     out += scrubLiteral(body.slice(i, open === -1 ? body.length : open));
     if (open === -1) break;
-    let depth = 1;
-    let j = open + 2;
-    for (; j < body.length && depth > 0; j++) {
-      if (body[j] === "{") depth++;
-      else if (body[j] === "}") depth--;
-    }
-    if (depth > 0) return out + "${" + MASK;
-    out += "${" + scrubLine(body.slice(open + 2, j - 1), ext) + "}";
-    i = j;
+    const end = expressionEnd(body, open + 2);
+    if (end >= body.length) return out + "${" + MASK;
+    out += "${" + scrubLine(body.slice(open + 2, end), ext) + "}";
+    i = end + 1;
   }
   return out;
+}
+
+const HASH_COMMENTS = new Set(["py", "rb", "php"]);
+
+/** The comment marker starting at `i`, or "" when there is none. */
+function commentAt(line: string, i: number, ext: string, code: boolean): string {
+  const c = line[i];
+  if (c === "#") return HASH_COMMENTS.has(ext) || (!code && (i === 0 || /\s/.test(line[i - 1]))) ? "#" : "";
+  if (c === "<") return line.startsWith("<!--", i) ? "<!--" : "";
+  if (ext === "sql") return line.startsWith("--", i) ? "--" : "";
+  if (!code || ext === "py" || ext === "rb" || line[i - 1] === ":") return "";
+  if (c === "*" && i === 0) return "*"; // inside a block comment
+  return c === "/" && (line[i + 1] === "/" || line[i + 1] === "*") ? c + line[i + 1] : "";
 }
 
 function scrubLine(line: string, ext: string): string {
@@ -127,9 +163,14 @@ function scrubLine(line: string, ext: string): string {
   for (let i = 0; i < line.length; i++) {
     const c = line[i];
 
-    // A trailing comment adds nothing to the finding and may say anything.
-    const comment = code && (ext === "py" ? c === "#" : c === "/" && (line[i + 1] === "/" || line[i + 1] === "*"));
-    if (comment && line[i - 1] !== ":" && (out + bare).trim()) { flush(); return out.trimEnd(); }
+    // Comments add nothing to the finding and may say anything.
+    const comment = commentAt(line, i, ext, code);
+    if (comment) {
+      const end = comment === "/*" ? line.indexOf("*/", i + 2) : -1;
+      if (end !== -1 && line.slice(end + 2).trim()) { i = end + 1; continue; }
+      flush();
+      return out.trim() ? out.trimEnd() : `${comment} ${MASK}`;
+    }
 
     if (code && ext !== "py" && c === "/") {
       const end = regexEnd(line, i);
@@ -138,10 +179,9 @@ function scrubLine(line: string, ext: string): string {
 
     if (c !== '"' && c !== "'" && c !== "`") { bare += c; continue; }
 
-    let j = i + 1;
-    while (j < line.length && line[j] !== c) j += line[j] === "\\" ? 2 : 1;
+    const j = stringEnd(line, i);
     const closed = j < line.length;
-    const text = line.slice(i + 1, Math.min(j, line.length));
+    const text = line.slice(i + 1, j);
 
     if (c === "`") {
       flush();
@@ -154,7 +194,7 @@ function scrubLine(line: string, ext: string): string {
       const before = line.slice(Math.max(0, i - 40), i);
       flush();
       const keep = (ext === "sql" && c === '"' && text.length <= 63) || isName(before, text, line.slice(j + 1, j + 20));
-      out += c + (keep ? scrubBare(text, true) : scrubLiteral(text)) + c;
+      out += c + (keep ? scrubBare(text, true) : scrubLiteral(text, code)) + c;
     }
     i = j;
   }

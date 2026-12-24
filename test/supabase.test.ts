@@ -89,6 +89,14 @@ const EXPOSED: Array<[name: string, files: Record<string, string>, severity: str
   ["components/jobs is not a server folder", { "src/components/jobs/JobAdmin.tsx": LITERAL }, "critical"],
   ["page passing the key as a prop", { "app/page.tsx": `export default () => <Panel k={${REF}} />;\n` }, "critical"],
   ["page passing the key through a variable", { "app/page.tsx": `const k = ${REF};\nexport default () => <Panel k={k} />;\n` }, "critical"],
+  ["route returning the key", { "app/api/x/route.ts": `export const GET = () => Response.json({ key: ${REF} });\n` }, "critical"],
+  ["express handler returning the key", { "server/x.js": `app.get("/k", (req, res) => res.status(200).json({ key: ${REF} }));\n` }, "critical"],
+  ["route returning the key through a variable", { "app/api/x/route.ts": `const key = ${REF};\nexport const GET = () => Response.json({ key });\n` }, "high"],
+  ["page passing the key in a multi-line prop", { "app/page.tsx": `export default () => (\n  <Panel\n    onX={() => go()}\n    k={\n      ${REF}\n    }\n  />\n);\n` }, "critical"],
+  ["page spreading an object that holds the key", { "app/page.tsx": `const cfg = {\n  url: process.env.URL!,\n  key: ${REF},\n};\nexport default () => <Panel {...cfg} />;\n` }, "critical"],
+  ["page printing the key", { "app/page.tsx": `export default () => <p>{${REF}}</p>;\n` }, "critical"],
+  ["getServerSideProps returning the key", { "pages/a.tsx": `export async function getServerSideProps() {\n  return { props: { key: ${REF} } };\n}\n` }, "critical"],
+  ["Nuxt public env var", { "server/a.ts": "const k = process.env.NUXT_PUBLIC_SUPABASE_SERVICE_ROLE_KEY;\n" }, "critical"],
   ["next.config env block", { "next.config.js": `module.exports = { env: { K: ${REF} } };\n` }, "high"],
   ["Angular environment file", { "src/environments/environment.ts": `export const environment = { SUPABASE_SERVICE_ROLE_KEY: "${jwt("service_role")}" };\n` }, "high"],
   ["Nuxt public runtime config", { "nuxt.config.ts": `export default { runtimeConfig: { public: { k: ${REF} } } };\n` }, "high"],
@@ -120,5 +128,42 @@ test("a tracked .env is critical for secrets under any name", () => {
 test("a huge hex line in a Supabase project stays fast", () => {
   const start = Date.now();
   scanFiles({ "lib/blob.js": `const b = "${"0123456789abcdef".repeat(50_000)}";\n` });
+  assert.ok(Date.now() - start < 3000, `${Date.now() - start}ms`);
+});
+
+test("server code that uses the key without sending it anywhere is not reported", () => {
+  const files: Record<string, string> = {
+    "supabase/functions/a/index.ts": `const cfg={key:${REF}}\nserve(() => new Response("ok"));\n`,
+    "lib/a.ts": `import "server-only";\nconst cfg={key:${REF}}\n`,
+    "app/api/a/route.ts": `const key = ${REF};\nif (!key) return Response.json({ error: "no key set" });\nconst db = createClient(url, key);\nreturn Response.json({ ok: !!key, key: row.key });\n`,
+    "app/api/b/route.ts": `return Response.json({ error: "SUPABASE_SERVICE_ROLE_KEY is not set" });\n`,
+    "app/api/c/route.ts": `return Response.json(await createClient(url, ${REF}).from("a").select());\n`,
+    "app/page.tsx": `const hasKey = !!${REF};\nexport default () => <Status ok={hasKey} />;\n`,
+    "app/b/page.tsx": `export default () => <Status ok={!!${REF}} />;\n`,
+    "app/c/page.tsx": `const db = createClient(url, ${REF});\nexport default async () => <List rows={await db.from("a").select()} />;\n`,
+    "next.config.js": `if (!${REF}) throw new Error("missing");\n`,
+  };
+  for (const [file, text] of Object.entries(files)) {
+    const found = rule(scanFiles({ [file]: text }), "DS-SUPA-001");
+    assert.deepEqual(found.map((f) => f.severity), [], file);
+  }
+});
+
+test("a new-style Supabase secret key is critical", () => {
+  const key = "sb_" + "secret_" + "a1B2c3D4e5F6g7H8i9J0k1";
+  const r = scanFiles({ "components/a.tsx": `const db = createClient(url, "${key}");\n` });
+  assert.equal(rule(r, "DS-SECRET-SUPABASE")[0]?.severity, "critical");
+  assert.ok(!JSON.stringify(r).includes(key));
+});
+
+test("env names that only look secret are not", () => {
+  const sev = (text: string) => rule(scanFiles({ ".env": text }), "DS-ENV-001")[0]?.severity;
+  assert.equal(sev("BYPASS_CACHE=yes\nREQUIRE_TOKEN=true\n"), "medium");
+  assert.equal(sev("GMAIL_APP_PW=hunter22x\n"), "critical");
+});
+
+test("large unusual files stay fast", () => {
+  const start = Date.now();
+  scanFiles({ "lib/a.ts": "\n".repeat(200_000) + `const k = ${REF};\n` });
   assert.ok(Date.now() - start < 3000, `${Date.now() - start}ms`);
 });

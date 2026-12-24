@@ -1,6 +1,6 @@
 import type { Check, Finding } from "../types.js";
 import { hasSecretShape } from "../scrub.js";
-import { jwtRole } from "./helpers.js";
+import { jwtRole, PUBLIC_PREFIX } from "./helpers.js";
 
 /**
  * DS-ENV: .env files that will leak if committed, and NEXT_PUBLIC_/VITE_/
@@ -50,7 +50,7 @@ export const envFilesCheck: Check = {
     }
 
     // 2) Public env vars holding secret-looking values (shipped to the browser).
-    const publicPrefix = /\b(NEXT_PUBLIC_|VITE_|REACT_APP_|EXPO_PUBLIC_|PUBLIC_)([A-Z0-9_]*(KEY|SECRET|TOKEN|PASSWORD|PRIVATE|SERVICE_ROLE|API)[A-Z0-9_]*)\s*=\s*(\S+)/g;
+    const publicPrefix = /\b(NEXT_PUBLIC_|NUXT_PUBLIC_|VITE_|REACT_APP_|EXPO_PUBLIC_|GATSBY_|PUBLIC_)([A-Z0-9_]*(KEY|SECRET|TOKEN|PASSWORD|PRIVATE|SERVICE_ROLE|API)[A-Z0-9_]*)\s*=\s*(\S+)/g;
     for (const f of ctx.files) {
       const scanThis = f.base.startsWith(".env") || f.ext === "ts" || f.ext === "js" || f.ext === "tsx" || f.ext === "jsx";
       if (!scanThis) continue;
@@ -96,7 +96,7 @@ function isSecretValue(value: string): boolean {
 function isPublicByDesign(name: string, value: string): boolean {
   // The label can lie: a service_role key pasted into an "anon" variable is still a leak.
   if (isSecretValue(value)) return false;
-  const bare = name.replace(/^(NEXT_PUBLIC_|VITE_|REACT_APP_|EXPO_PUBLIC_|PUBLIC_)/, "");
+  const bare = name.replace(PUBLIC_PREFIX, "");
   if (/SECRET|PRIVATE|PASS|SERVICE_ROLE/.test(bare)) return false;
   if (/ANON|PUBLISHABLE|PUBLIC_KEY|SITE_KEY/.test(bare)) return true;
   if (/^["'`]?(pk_(live|test)_|sb_publishable_)/.test(value)) return true;
@@ -111,9 +111,9 @@ function holdsSecret(text: string): boolean {
     if (!m) continue;
     const name = m[1].toUpperCase();
     const value = m[2].replace(/^(["'])(.*)\1.*$/, "$2").replace(/^#.*$|\s+#.*$/, "").trim();
-    if (!value || /your[-_]|xxxx|changeme|placeholder|^<.*>$/i.test(value)) continue;
+    if (!value || /your[-_]|xxxx|changeme|placeholder|^<.*>$|^(true|false|\d{1,3})$/i.test(value)) continue;
     if (isSecretValue(value)) return true;
-    if (!/KEY|SECRET|TOKEN|PASS|PWD|DSN|CREDENTIAL|SERVICE_ROLE|WEBHOOK|(^|_)SK$/.test(name)) continue;
+    if (!/KEY|SECRET|TOKEN|(?<!BY)PASS|PWD|DSN|CREDENTIAL|SERVICE_ROLE|WEBHOOK|(^|_)(SK|PW)$/.test(name)) continue;
     if (!isPublicByDesign(name, value)) return true;
   }
   return false;

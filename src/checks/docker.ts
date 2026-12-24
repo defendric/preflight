@@ -1,6 +1,6 @@
 import type { Check, Finding } from "../types.js";
 import { scrub } from "../scrub.js";
-import { matches, snippetAt } from "./helpers.js";
+import { matches } from "./helpers.js";
 
 /** DS-DOCKER: Dockerfile and docker-compose misconfiguration. */
 export const dockerCheck: Check = {
@@ -21,7 +21,7 @@ export const dockerCheck: Check = {
         }
         // :latest base image.
         for (const { m, line } of matches(ctx, f, /^\s*FROM\s+\S+:latest\b/im)) {
-          findings.push(mk("DS-DOCKER-002", "Base image pinned to `:latest`", "low", f.rel, line, snippetAt(f, m.index),
+          findings.push(mk("DS-DOCKER-002", "Base image pinned to `:latest`", "low", f.rel, line, m[0].trim(),
             "`:latest` makes builds non-reproducible and can silently pull a changed or compromised image.",
             "Pin to a specific tag or, better, a digest (`image@sha256:...`)."));
         }
@@ -42,12 +42,12 @@ export const dockerCheck: Check = {
       // docker-compose.
       if (/docker-compose(\.\w+)?\.ya?ml$|compose\.ya?ml$/.test(f.base)) {
         for (const { m, line } of matches(ctx, f, /^\s*-\s*["']?\d{0,5}:(5432|3306|6379|27017|9200|5984)["']?/im)) {
-          findings.push(mk("DS-DOCKER-005", "Database port published to the host", "medium", f.rel, line, snippetAt(f, m.index),
+          findings.push(mk("DS-DOCKER-005", "Database port published to the host", "medium", f.rel, line, m[0].trim(),
             "A database/cache port is mapped to the host, exposing it beyond the container network — often unintentionally reachable from the internet.",
             "Drop the host port mapping; let services reach the DB over the internal compose network only."));
         }
         for (const { m, line } of matches(ctx, f, /privileged\s*:\s*true/i)) {
-          findings.push(mk("DS-DOCKER-006", "`privileged: true` container", "high", f.rel, line, snippetAt(f, m.index),
+          findings.push(mk("DS-DOCKER-006", "`privileged: true` container", "high", f.rel, line, m[0],
             "A privileged container can access host devices and largely defeats container isolation.",
             "Remove `privileged: true`; grant only the specific capabilities you need."));
         }

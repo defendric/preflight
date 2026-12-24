@@ -1,4 +1,5 @@
 import type { Check, Finding } from "../types.js";
+import { CODE_EXT } from "../scrub.js";
 import { snippetAt } from "./helpers.js";
 
 /**
@@ -40,7 +41,7 @@ export const apiAuthCheck: Check = {
         cwe: "CWE-862",
         file: f.rel,
         line: ctx.lineOf(f.text, idx),
-        snippet: snippetAt(f, idx, 140),
+        snippet: CODE_EXT.has(f.ext) ? snippetAt(f, idx, 140) : undefined,
         description:
           `\`${f.rel}\` handles a write (POST/PUT/PATCH/DELETE) or a database mutation but contains no obvious authentication or authorization check. Missing access control on write endpoints is the #1 web risk (OWASP A01) and extremely common in AI-generated code.`,
         remediation:

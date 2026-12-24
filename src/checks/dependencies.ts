@@ -1,5 +1,5 @@
 import type { Check, Finding } from "../types.js";
-import { matches, snippetAt } from "./helpers.js";
+import { matches } from "./helpers.js";
 
 /** DS-DEP: dependency / supply-chain hygiene (no network needed). */
 export const dependenciesCheck: Check = {
@@ -35,7 +35,7 @@ export const dependenciesCheck: Check = {
           cwe: "CWE-1104",
           file: "package.json",
           line,
-          snippet: snippetAt(pkg, m.index),
+          snippet: m[0],
           description: `\`${m[1]}\` uses the floating version \`${m[2]}\`, so any install can pull a brand-new (and potentially compromised) release with no review.`,
           remediation: "Pin to a specific version or a caret range, and rely on the lockfile.",
         });
