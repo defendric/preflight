@@ -26,8 +26,8 @@ function sevColor(c: typeof C, s: Severity): string {
 }
 
 const FUNNEL =
-  "Want a human to verify these findings and catch the logic flaws a scanner can't?\n" +
-  "Defendric runs a human-validated pentest on your app before you ship — https://defendric.com";
+  "A scanner can't tell whether one user can see another user's data. A person can.\n" +
+  "Launch Check: we test your app by hand before you launch — https://defendric.com/#pricing";
 
 /** Pretty terminal report. */
 export function renderTerminal(result: ScanResult, useColor = true): string {
