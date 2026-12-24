@@ -102,13 +102,46 @@ const BROWSER_FOLDER = /(^|\/)(components|public|client|hooks)\//i;
 /** Values written here are compiled into the browser bundle. */
 const BUNDLED_CONFIG = /(^|\/)(next|vite|astro|webpack)\.config\.[cm]?[jt]s$|(^|\/)environments?\/environment[\w.]*\.ts$/;
 
-/** Start of a call or object whose contents are sent to the visitor. */
-const RESPONSE =
-  String.raw`(?:\b(?:Response|NextResponse|res|response|reply|c|ctx)(?:\s*\.\s*status\([^()]*\))?\s*\.\s*(?:json|send|end)\s*\(|\bnew\s+(?:Next)?Response\s*\(|(?<![.\w])json\s*\(|\bprops\s*:\s*\{)\s*(?:JSON\.stringify\s*\()?`;
-const JSX_TAG = String.raw`<[A-Za-z][\w.]*\s(?:[^<>]|=>){0,300}?`;
-const IN_RESPONSE = new RegExp(RESPONSE + String.raw`(?:[^()]|\([^()]*\))*$`);
-const IN_JSX_PROP = new RegExp(JSX_TAG + String.raw`\w+=\{[^}]*$`);
-const IN_JSX_TEXT = /[^=]>\s*\{\s*[\w.]*$/;
+/** A call whose arguments are sent to the visitor. */
+const RESPONSE_CALL =
+  /(?:\b(?:Response|NextResponse|res|response|reply|c|ctx)(?:\s*\.\s*status\([^()]*\))?\s*\.\s*(?:json|send|end)|\bnew\s+(?:Next)?Response|(?<![.\w])json)\s*$/;
+/** Calls that hand their argument straight through. */
+const TRANSPARENT_CALL = /(?:\benv\.get|\bgetenv|\bJSON\.stringify)\s*$/;
+const JSX_TAG = /<[A-Za-z][\w.]*\s(?:[^<>]|=>){0,300}?$/;
+
+/**
+ * Does the value at `index` end up in the browser? Walks outwards through the
+ * brackets around it, stopping at a function body or a call that consumes it.
+ */
+function sentToBrowser(text: string, index: number, jsx: boolean): "jsx" | "response" | undefined {
+  const before = text.slice(Math.max(0, index - 500), index);
+  const open: number[] = [];
+  for (let i = 0; i < before.length; i++) {
+    const c = before[i];
+    if (c === '"' || c === "'") {
+      const end = before.indexOf(c, i + 1);
+      if (end !== -1 && !before.slice(i, end).includes("\n")) i = end;
+    } else if (c === "(" || c === "{" || c === "[") open.push(i);
+    else if (c === ")" || c === "}" || c === "]") open.pop();
+  }
+
+  for (const at of open.reverse()) {
+    const head = before.slice(0, at);
+    const inside = before.slice(at + 1);
+    if (before[at] === "(") {
+      if (RESPONSE_CALL.test(head)) return "response";
+      if (/=>\s*$/.test(head)) return undefined;
+      if (/[\w)\]>]\s*$/.test(head) && !TRANSPARENT_CALL.test(head) && !/\b(?:return|await)\s*$/.test(head)) return undefined;
+    } else if (before[at] === "{") {
+      if (/(?:=>|\)|\b(?:else|try|do|finally))\s*$/.test(head)) return undefined; // a function or block body
+      if (/;/.test(inside) || /=>[^,]*$/.test(inside)) return undefined;
+      if (/\bprops\s*:\s*$/.test(head)) return "response";
+      if (jsx && JSX_TAG.test(head) && (/\w=$/.test(head) || /^\s*\.\.\./.test(inside))) return "jsx";
+      if (jsx && /[^=]>\s*$/.test(head) && /^\s*[\w.]*$/.test(inside)) return "jsx";
+    }
+  }
+  return undefined;
+}
 
 /**
  * Where a service_role reference runs:
@@ -131,24 +164,32 @@ function serviceRoleExposure(
     return BROWSER_FOLDER.test(f.rel) ? "client" : "likely";
   }
 
-  // `!KEY`, `!!KEY` and `Boolean(KEY)` only test that the key is set.
-  const checkOnly = /(?:!|\bBoolean\(|\btypeof\s)\s*[\w.]*$/.test(before);
+  // `!KEY`, `Boolean(KEY)`, `KEY ? "set" : "missing"` and `KEY !== undefined` only test that the key is set.
+  const after = f.text.slice(index, index + 100);
+  const checkOnly =
+    /(?:!|\bBoolean\(|\btypeof\s)\s*[\w.]*$/.test(before) || /^\w*["'`]?[)\]]?\s*(?:\?(?![.?])|[=!]==?|&&)/.test(after);
   if (BUNDLED_CONFIG.test(f.rel)) return checkOnly ? "server" : "likely";
   if (/(^|\/)nuxt\.config\./.test(f.rel)) return /\bpublic\s*:\s*\{[^}]*$/.test(before) ? "likely" : "server";
 
   if (!checkOnly && isReference(before)) {
     const jsx = /^[jt]sx$/.test(f.ext);
-    if (IN_RESPONSE.test(before)) return "client";
-    if (jsx && (IN_JSX_PROP.test(before) || IN_JSX_TEXT.test(before))) return "client";
+    if (sentToBrowser(f.text, index, jsx)) return "client";
 
     // The same, one step removed: `const k = KEY` or `const cfg = { k: KEY }`, then `k={k}` or `{...cfg}`.
     const declared = [...before.matchAll(/\b(?:const|let|var)\s+(\w+)\s*(?::[^=;]{1,60})?=(?![=>])/g)].pop();
     const value = declared && before.slice(declared.index + declared[0].length).replace(/\benv\.get\(/, "");
     if (declared && !/[();]/.test(value!)) {
-      const name = declared[1];
-      if (jsx && new RegExp(JSX_TAG + String.raw`\{\s*(?:\.\.\.)?${name}(?:\.\w+)?\s*\}`).test(f.text)) return "client";
-      const code = f.text.replace(/"[^"\n]*"|'[^'\n]*'/g, '""');
-      if (new RegExp(RESPONSE + String.raw`[^()]*?(?<![.!\w])${name}\b(?!\s*[:?])`).test(code)) return "likely";
+      const property = /(\w+)\s*:\s*[\w.]*$/.exec(value!)?.[1];
+      const uses = new RegExp(String.raw`(?<![!\w]|[^.]\.)${declared[1]}\b(?:\.(\w+))?(?!\s*(?::|\?(?![.?])|[=!]=|&&))`, "g");
+      let sent: "jsx" | "response" | undefined;
+      for (const use of [...f.text.matchAll(uses)].slice(0, 200)) {
+        if (use[1] !== undefined && use[1] !== property) continue; // `cfg.url`, not the key
+        if (!isReference(f.text.slice(Math.max(0, use.index - 500), use.index))) continue;
+        const how = sentToBrowser(f.text, use.index, jsx);
+        if (how === "jsx") return "client";
+        sent ??= how;
+      }
+      if (sent) return "likely";
     }
   }
 
@@ -161,7 +202,7 @@ function serviceRoleExposure(
 
 /** False when the name only appears inside a message or a role comparison, e.g. `"SERVICE_ROLE_KEY is not set"`. */
 function isReference(before: string): boolean {
-  const text = before.slice(before.lastIndexOf("\n") + 1).replace(/\w*$/, "");
+  const text = before.slice(before.lastIndexOf("\n") + 1).replace(/\w*$/, "").replace(/`[^`]*\$\{(?=[^}`]*$)/, "");
   if (/env(?:iron)?\s*(?:\.get\(|\[)\s*["'`]$/.test(text)) return true;
   return (text.replace(/"[^"]*"|'[^']*'|`[^`]*`/g, "").match(/["'`]/g) ?? []).length === 0;
 }

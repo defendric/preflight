@@ -28,7 +28,7 @@ AI writes most of the code in a lot of apps now. It's fast — and it ships the 
 
 **Defendric Preflight is the check you run right before you deploy.** It's built for people shipping real apps fast — not for security experts. Every finding tells you what's wrong, why it matters, and exactly how to fix it.
 
-> Nothing leaves your machine. The scan runs locally; no code, findings or telemetry are sent anywhere.
+> The scan runs on your machine. Preflight sends no code, findings or telemetry anywhere. If you run it through an AI assistant, that assistant reads the results, with secret values hidden.
 
 ## Quick start
 
@@ -46,7 +46,7 @@ preflight ./my-app
   11 files · stacks: nextjs, supabase, express
 
   Launch readiness: 0/100   DO NOT SHIP
-  4 critical  9 high  3 medium  2 low
+  4 critical  8 high  4 medium  2 low
 
   CRIT  Supabase service-role key referenced in client-reachable code  [DS-SUPA-001]
         lib/supabase.ts:3
@@ -87,7 +87,7 @@ Your AI calls the `scan_project` tool, reads the findings, and walks you through
 
 | Area | Examples |
 |---|---|
-| **Secrets & env** | `.env` not git-ignored, 20+ provider keys (AWS, Stripe, OpenAI, GitHub, Twilio, SendGrid…), DB connection strings with passwords, secrets in `NEXT_PUBLIC_` / `VITE_` / `REACT_APP_` vars |
+| **Secrets & env** | `.env` not git-ignored, provider keys (AWS, Stripe, OpenAI, GitHub, Twilio, SendGrid…), DB connection strings with passwords, secrets in `NEXT_PUBLIC_` / `VITE_` / `REACT_APP_` vars |
 | **Sensitive files** | private keys (`.pem`, `id_rsa`), SQL dumps, backups, `.htpasswd`, exposed `.git` in web roots |
 | **Supabase** | `service_role` key reachable by the client, Row Level Security disabled, `using (true)` policies |
 | **Access control** | data-changing API routes with no visible auth check, authorization flags hardcoded to `true` |

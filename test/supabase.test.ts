@@ -96,6 +96,9 @@ const EXPOSED: Array<[name: string, files: Record<string, string>, severity: str
   ["page spreading an object that holds the key", { "app/page.tsx": `const cfg = {\n  url: process.env.URL!,\n  key: ${REF},\n};\nexport default () => <Panel {...cfg} />;\n` }, "critical"],
   ["page printing the key", { "app/page.tsx": `export default () => <p>{${REF}}</p>;\n` }, "critical"],
   ["getServerSideProps returning the key", { "pages/a.tsx": `export async function getServerSideProps() {\n  return { props: { key: ${REF} } };\n}\n` }, "critical"],
+  ["route returning the key inside a header string", { "app/api/x/route.ts": "export const GET = () => Response.json({ h: `Bearer ${" + REF + "}` });\n" }, "critical"],
+  ["response body built with JSON.stringify", { "app/api/x/route.ts": `export const GET = () => new Response(JSON.stringify({ a: { key: ${REF} } }));\n` }, "critical"],
+  ["props after an early return", { "pages/a.tsx": `export async function getServerSideProps(ctx) {\n  if (!ctx.user) return { props: {} };\n  const k = ${REF};\n  return { props: { k } };\n}\n` }, "high"],
   ["Nuxt public env var", { "server/a.ts": "const k = process.env.NUXT_PUBLIC_SUPABASE_SERVICE_ROLE_KEY;\n" }, "critical"],
   ["next.config env block", { "next.config.js": `module.exports = { env: { K: ${REF} } };\n` }, "high"],
   ["Angular environment file", { "src/environments/environment.ts": `export const environment = { SUPABASE_SERVICE_ROLE_KEY: "${jwt("service_role")}" };\n` }, "high"],
@@ -141,6 +144,13 @@ test("server code that uses the key without sending it anywhere is not reported"
     "app/page.tsx": `const hasKey = !!${REF};\nexport default () => <Status ok={hasKey} />;\n`,
     "app/b/page.tsx": `export default () => <Status ok={!!${REF}} />;\n`,
     "app/c/page.tsx": `const db = createClient(url, ${REF});\nexport default async () => <List rows={await db.from("a").select()} />;\n`,
+    "app/d/page.tsx": `export default () => (\n  <form action={async () => { "use server"; const db = createClient(url, ${REF}!); await db.from("a").insert({}); }}>\n  </form>\n);\n`,
+    "app/e/page.tsx": `export default async () => <List items={await getUsers(${REF}!)} />;\n`,
+    "app/f/page.tsx": `export default () => <p>{${REF} ? "configured" : "missing"}</p>;\n`,
+    "app/g/page.tsx": `const cfg = { url: process.env.URL, key: ${REF} };\nexport default () => <Panel url={cfg.url} />;\n`,
+    "app/api/d/route.ts": `return Response.json({ db: ${REF} !== undefined, ok: ${REF} ? "set" : "missing" });\n`,
+    "app/api/e/route.ts": `const r = await fetch(url, { headers: { apikey: ${REF}! } });\nreturn Response.json(await r.json());\n`,
+    "server/ssr.tsx": `export async function getServerSideProps(ctx) {\n  if (!ctx.user) return { props: { user: null } };\n  const serviceKey = ${REF};\n  const db = createClient(url, serviceKey);\n  return { props: { rows: await db.from("a").select() } };\n}\n`,
     "next.config.js": `if (!${REF}) throw new Error("missing");\n`,
   };
   for (const [file, text] of Object.entries(files)) {
