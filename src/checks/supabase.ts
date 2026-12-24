@@ -95,26 +95,40 @@ export const supabaseCheck: Check = {
 
 /** Runs only on the server, by framework convention. */
 const SERVER_FILE =
-  /(^|\/)app\/(.*\/)?route\.[jt]sx?$|(^|\/)pages\/api\/|(^|\/)supabase\/functions\/|(^|\/)server\/|(^|\/)(middleware|proxy|instrumentation)\.[jt]s$|\.server\.|\+server\./;
+  /(^|\/)app\/(.*\/)?route\.[jt]sx?$|(^|\/)pages\/api\/|(^|\/)supabase\/functions\/|(^|\/)(server|backend|apps\/api)\/|^api\/|(^|\/)(middleware|proxy|instrumentation)\.[jt]s$|\.server\.|\+server\./;
 /** Usually server code, but only by habit. */
-const SERVER_FOLDER = /^api\/|(^|\/)(apps\/api|scripts|backend|functions|workers|cron|jobs)\//i;
+const SERVER_FOLDER = /(^|\/)(scripts|functions|workers|cron|jobs)\//i;
 const BROWSER_FOLDER = /(^|\/)(components|public|client|hooks)\//i;
 /** Values written here are compiled into the browser bundle. */
 const BUNDLED_CONFIG = /(^|\/)(next|vite|astro|webpack)\.config\.[cm]?[jt]s$|(^|\/)environments?\/environment[\w.]*\.ts$/;
 
 /** A call whose arguments are sent to the visitor. */
 const RESPONSE_CALL =
-  /(?:\b(?:Response|NextResponse|res|response|reply|c|ctx)(?:\s*\.\s*status\([^()]*\))?\s*\.\s*(?:json|send|end)|\bnew\s+(?:Next)?Response|(?<![.\w])json)\s*$/;
+  /(?:\b(?:Response|NextResponse|res|response|reply|c|ctx)(?:\s*\.\s*status\([^()]*\))?\s*\.\s*(?:json|send|end|text|html|write)|\bnew\s+(?:Next)?Response|(?<![.\w])json)\s*$/;
 /** Calls that hand their argument straight through. */
 const TRANSPARENT_CALL = /(?:\benv\.get|\bgetenv|\bJSON\.stringify)\s*$/;
 const JSX_TAG = /<[A-Za-z][\w.]*\s(?:[^<>]|=>){0,300}?$/;
+
+/** Functions whose return value the framework sends to the browser. The text runs up to the function body. */
+const ENDPOINT =
+  /(?:\bfunction\s+loader\b|\bloader\s*(?::[^=;]{1,60})?=(?!=)|\b(?:define\w*EventHandler|eventHandler)\s*(?:<[^()]*>)?\()[^;]{0,200}$/;
+const SVELTEKIT_LOAD = /(?:\bfunction\s+load\b|\bload\s*(?::[^=;]{1,60})?=(?!=))[^;]{0,200}$/;
+const EXPORTED = /\bexport\s+(?:default\s+)?(?:async\s+function|const\s+\w+\s*(?::[^=;]{1,60})?=\s*async)\b[^;]{0,200}$/;
+
+function isEndpoint(f: SourceFile, head: string, body: string): boolean {
+  if (ENDPOINT.test(head)) return true;
+  if (/^\+(page|layout)\./.test(f.base) && SVELTEKIT_LOAD.test(head)) return true;
+  if (/^\s*["']use server["']/.test(body)) return true;
+  return /^\s*["']use server["']/.test(f.text) && EXPORTED.test(head);
+}
 
 /**
  * Does the value at `index` end up in the browser? Walks outwards through the
  * brackets around it, stopping at a function body or a call that consumes it.
  */
-function sentToBrowser(text: string, index: number, jsx: boolean): "jsx" | "response" | undefined {
-  const before = text.slice(Math.max(0, index - 500), index);
+function sentToBrowser(f: SourceFile, index: number): "jsx" | "response" | undefined {
+  const jsx = /^[jt]sx$/.test(f.ext);
+  const before = f.text.slice(Math.max(0, index - 1000), index);
   const open: number[] = [];
   for (let i = 0; i < before.length; i++) {
     const c = before[i];
@@ -125,12 +139,23 @@ function sentToBrowser(text: string, index: number, jsx: boolean): "jsx" | "resp
     else if (c === ")" || c === "}" || c === "]") open.pop();
   }
 
+  let returned = false;
+  let inner = before.length;
   for (const at of open.reverse()) {
     const head = before.slice(0, at);
     const inside = before.slice(at + 1);
+    const between = before.slice(at + 1, inner);
+    inner = at;
+    if (before[at] === "{" && (returned || /\breturn\s*[\w.]*$/.test(between))) {
+      // Returned from here: what matters now is which function this is.
+      returned = true;
+      if (isEndpoint(f, head, inside)) return "response";
+      if (/\b(?:if|for|while|catch)\s*\([^;{}]*\)\s*$|\b(?:else|try|finally)\s*$/.test(head)) continue;
+      return undefined;
+    }
     if (before[at] === "(") {
       if (RESPONSE_CALL.test(head)) return "response";
-      if (/=>\s*$/.test(head)) return undefined;
+      if (/=>\s*$/.test(head)) return isEndpoint(f, head, "") ? "response" : undefined;
       if (/[\w)\]>]\s*$/.test(head) && !TRANSPARENT_CALL.test(head) && !/\b(?:return|await)\s*$/.test(head)) return undefined;
     } else if (before[at] === "{") {
       if (/(?:=>|\)|\b(?:else|try|do|finally))\s*$/.test(head)) return undefined; // a function or block body
@@ -168,12 +193,15 @@ function serviceRoleExposure(
   const after = f.text.slice(index, index + 100);
   const checkOnly =
     /(?:!|\bBoolean\(|\btypeof\s)\s*[\w.]*$/.test(before) || /^\w*["'`]?[)\]]?\s*(?:\?(?![.?])|[=!]==?|&&)/.test(after);
-  if (BUNDLED_CONFIG.test(f.rel)) return checkOnly ? "server" : "likely";
+  if (BUNDLED_CONFIG.test(f.rel)) {
+    // `KEY: envField.string({ access: "secret" })` declares the name; the value is not in this file.
+    const declaresName = /^\w*["']?\s*:/.test(after);
+    return checkOnly || declaresName || /\bserverRuntimeConfig\s*:\s*\{[^}]*$/.test(before) ? "server" : "likely";
+  }
   if (/(^|\/)nuxt\.config\./.test(f.rel)) return /\bpublic\s*:\s*\{[^}]*$/.test(before) ? "likely" : "server";
 
   if (!checkOnly && isReference(before)) {
-    const jsx = /^[jt]sx$/.test(f.ext);
-    if (sentToBrowser(f.text, index, jsx)) return "client";
+    if (sentToBrowser(f, index)) return "client";
 
     // The same, one step removed: `const k = KEY` or `const cfg = { k: KEY }`, then `k={k}` or `{...cfg}`.
     const declared = [...before.matchAll(/\b(?:const|let|var)\s+(\w+)\s*(?::[^=;]{1,60})?=(?![=>])/g)].pop();
@@ -181,11 +209,16 @@ function serviceRoleExposure(
     if (declared && !/[();]/.test(value!)) {
       const property = /(\w+)\s*:\s*[\w.]*$/.exec(value!)?.[1];
       const uses = new RegExp(String.raw`(?<![!\w]|[^.]\.)${declared[1]}\b(?:\.(\w+))?(?!\s*(?::|\?(?![.?])|[=!]=|&&))`, "g");
+      // A parameter of the same name, as in `.map(([key, v]) => <li key={key}>)`, is a different value.
+      const shadowed = new RegExp(
+        String.raw`(?:\([^()]*\b${declared[1]}\b[^()]*\)|\b${declared[1]})\s*=>|\bfunction\s*\w*\s*\([^()]*\b${declared[1]}\b[^()]*\)`,
+      );
       let sent: "jsx" | "response" | undefined;
       for (const use of [...f.text.matchAll(uses)].slice(0, 200)) {
         if (use[1] !== undefined && use[1] !== property) continue; // `cfg.url`, not the key
-        if (!isReference(f.text.slice(Math.max(0, use.index - 500), use.index))) continue;
-        const how = sentToBrowser(f.text, use.index, jsx);
+        const lead = f.text.slice(Math.max(0, use.index - 500), use.index);
+        if (!isReference(lead) || shadowed.test(lead)) continue;
+        const how = sentToBrowser(f, use.index);
         if (how === "jsx") return "client";
         sent ??= how;
       }
